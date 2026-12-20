@@ -1,0 +1,101 @@
+2026-12-15T15:03:32Z
+7.3.8-a733-gpu1
+12600.47 100517.66
+Radxa Cubie A7A
+a733_desktop=1
+On-disk kernel and running config
+e328f786d0d4b4023de57084648d87def6fde06625d3595a227e264fb06662d9  Image
+a15185c724ac494fcfba2618cab978d78025e8ff73f41c7cd91805720c807e62  config
+cdc1522dc5b34efe5d6dc11c0b70bacd390c910a4da5c2da62ed107b16dca85e  initrd.desktop
+3b9d715ec2e2d5b63f59d3530e8b836fa3dc66a72d6322b11017e2424f8e8f8b  sun60i-a733-cubie-a7a.dtb
+a15185c724ac494fcfba2618cab978d78025e8ff73f41c7cd91805720c807e62  -
+Image: OK
+sun60i-a733-cubie-a7a.dtb: OK
+initrd.desktop: OK
+desktop.conf: OK
+/boot/extlinux/extlinux.conf: OK
+/extlinux/extlinux.conf
+default desktop
+timeout 30
+label desktop
+    menu label A7A 7.3.8 Mesa - Plasma Wayland
+label l0
+	menu label Debian GNU/Linux 13 (trixie) 6.6.98-8-aw2511
+label l0r
+	menu label Debian GNU/Linux 13 (trixie) 6.6.98-8-aw2511 (rescue target)
+/boot/extlinux/extlinux.conf
+default l0
+timeout 10
+label l0
+	menu label Debian GNU/Linux 13 (trixie) 6.6.98-8-aw2511
+label l0r
+	menu label Debian GNU/Linux 13 (trixie) 6.6.98-8-aw2511 (rescue target)
+absent: /config/a7atry.flg
+absent: /boot.scr
+absent: /etc/systemd/system/a733-desktop-check.timer
+absent: /etc/sddm.conf.d/95-a733-login-check.conf
+running
+ssh active
+sddm active
+zramswap active
+NRestarts=0
+ActiveState=active
+link Mbps: 1000
+seat=seat0 user=sddm class=greeter tty=tty1
+renderD128 /sys/bus/platform/drivers/powervr
+renderD129 /sys/bus/platform/drivers/etnaviv
+card0 /sys/bus/platform/drivers/sun4i-drm
+card1 /sys/bus/platform/drivers/powervr
+card2 /sys/bus/platform/drivers/etnaviv
+HDMI-A-1 connected
+		allocated by = kwin_wayland
+		format=AR24 little-endian (0x34325241)
+		allocated by = kwin_wayland
+		format=AR24 little-endian (0x34325241)
+		size=1920x1080
+	crtc-pos=1920x1080+0+0
+	mode: "1920x1080": 75 177920 1920 1968 2012 2120 1080 1084 1089 1119 0x40 0x9
+connector[61]: HDMI-A-1
+	output_format=RGB
+Name: HDMI-A-1
+Geometry: 0,0,1670x939
+Refresh Rate: 75000
+Compositing Type: QPainter
+kwin_wayland
+QT_QUICK_BACKEND=software
+XDG_SESSION_TYPE=wayland
+KWIN_COMPOSE=Q
+sddm-greeter-qt
+QT_QUICK_BACKEND=software
+XDG_SESSION_TYPE=wayland
+Kernel GPU and display messages
+[drm] Initialized sun4i-drm 1.0.0 for display-engine on minor 0
+powervr 1800000.gpu: [drm] loaded firmware powervr/rogue_36.56.104.183_v1.fw
+powervr 1800000.gpu: [drm] FW version v1.0 (build 6852738 OS)
+[drm] Initialized powervr 1.0.0 for 1800000.gpu on minor 1
+Current greeter PRIME messages: 0
+Installed packages
+img-bxm-dkms absent
+xserver-xorg-img-bxm-1.21.1-2.deb absent
+task-a733 unknown ok not-installed 
+task-a733-xorg absent
+picom absent
+plasma-workspace install ok installed 4:6.3.6-2
+kwin-wayland install ok installed 4:6.3.6-1+deb13u1
+mesa-vulkan-drivers install ok installed 26.1.6-1~bpo13+1
+libegl-mesa0 install ok installed 26.1.6-1~bpo13+1
+aic8800-usb/5.0+git20260123.5f7be68d-11, 6.6.98-8-aw2511
+radxa-overlays/0.2.39, 6.6.98-8-aw2511
+3974e79f77e0228f6a76d9523bc77a638e679f05e0e97afcb1aa27e7f870c072  /lib/firmware/updates/7.3.8-a733-gpu1/powervr/rogue_36.56.104.183_v1.fw
+/lib/modules/7.3.8-a733-gpu1/kernel/drivers/block/zram/zram.ko
+dd2b10b33d469b98cf55884bb8f7e319ae0e44c68336e74dd1f3742614a924ea  /lib/modules/7.3.8-a733-gpu1/kernel/drivers/block/zram/zram.ko
+DRM capabilities
+# CONFIG_CFG80211 is not set
+# CONFIG_ZRAM is not set
+# CONFIG_MEDIA_SUPPORT is not set
+CONFIG_DRM_ETNAVIV=m
+CONFIG_DRM_POWERVR=m
+CONFIG_DRM_SUN4I=y
+CONFIG_DRM_SUN8I_DW_HDMI=y
+# CONFIG_SOUND is not set
+CONFIG_CMA_SIZE_MBYTES=128

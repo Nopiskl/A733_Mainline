@@ -1,0 +1,6 @@
+sources/armbian-build/config/kernel/linux-sun60iw2-edge.config: OK
+integration/config/edge-to-boot01.fragment: OK
+reports/7.3.8-a733-gpu/prepare/first-boot.config: OK
+a15185c724ac494fcfba2618cab978d78025e8ff73f41c7cd91805720c807e62  reports/7.3.8-a733-gpu/prepare/first-boot.config
+a15185c724ac494fcfba2618cab978d78025e8ff73f41c7cd91805720c807e62  out/7.3.8-a733-gpu/config-audit/.config
+Edge + reconstructed delta matches boot01 byte for byte.

@@ -1,0 +1,14 @@
+Cedrus/patches/ffmpeg/0001-avutil-hwcontext-Add-hwdevice-type-for-V4L2-Request-.patch
+Cedrus/patches/ffmpeg/0002-avutil-hwcontext_v4l2request-Probe-for-a-capable-med.patch
+Cedrus/patches/ffmpeg/0003-avcodec-Add-common-V4L2-Request-API-code.patch
+Cedrus/patches/ffmpeg/0004-avcodec-v4l2request-Add-common-decode-support-for-hw.patch
+Cedrus/patches/ffmpeg/0005-avcodec-Add-V4L2-Request-API-mpeg2-hwaccel.patch
+Cedrus/patches/ffmpeg/0006-avcodec-h264dec-add-ref_pic_marking-and-pic_order_cn.patch
+Cedrus/patches/ffmpeg/0007-avcodec-Add-V4L2-Request-API-h264-hwaccel.patch
+Cedrus/patches/ffmpeg/0008-avcodec-Add-V4L2-Request-API-hevc-hwaccel.patch
+Cedrus/patches/ffmpeg/0009-avcodec-Add-V4L2-Request-API-vp8-hwaccel.patch
+Cedrus/patches/ffmpeg/0010-avcodec-Add-V4L2-Request-API-vp9-hwaccel.patch
+Cedrus/patches/ffmpeg/0011-avcodec-Add-V4L2-Request-API-av1-hwaccel.patch
+Cedrus/patches/ffmpeg/0012-avutil-hwcontext_v4l2request-Add-support-for-AFBC_16.patch
+Cedrus/patches/ffmpeg/0013-avutil-hwcontext_v4l2request-Add-support-for-BROADCO.patch
+Cedrus/patches/ffmpeg/0173-ffmpeg-v4l2request-report-capture-errors.patch

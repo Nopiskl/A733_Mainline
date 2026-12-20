@@ -1,0 +1,5 @@
+GPU/patches/linux/0236-powervr-declare-a733-firmware.patch
+Cedrus/patches/linux/0237-clk-sunxi-ng-a733-chain-ve-dec-gates.patch
+Cedrus/patches/linux/0238-media-cedrus-add-a733-decoder.patch
+Cedrus/patches/linux/0239-arm64-dts-allwinner-a733-a7a-ve-dec.patch
+NPU/patches/linux/0240-drm-etnaviv-a733-vip9000-pdmode.patch

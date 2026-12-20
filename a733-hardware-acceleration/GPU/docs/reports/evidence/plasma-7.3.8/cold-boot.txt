@@ -1,0 +1,39 @@
+2026-12-15T11:34:41Z
+68.75 484.26
+7.3.8-a733-gpu1
+a733_desktop=1
+graphical.target
+ssh active
+sddm active
+zramswap active
+Name=sddm
+Desktop=
+Type=wayland
+Class=greeter
+Active=yes
+State=active
+Name: HDMI-A-1
+Geometry: 0,0,1670x939
+Refresh Rate: 75000
+Compositing Type: OpenGL
+OpenGL renderer string: Vivante GC9000 rev 9202
+OpenGL version string: 2.1 Mesa 26.1.6-1~bpo13+1
+OpenGL platform interface: EGL
+OpenGL version: 2.1
+drmPrimeFDToHandle errors: 0
+KMS
+	mode: "1920x1080": 75 177920 1920 1968 2012 2120 1080 1084 1089 1119 0x40 0x9
+connector[61]: HDMI-A-1
+Prior shutdown
+[ 2285.832887] radxa-cubie-a7a systemd[1]: Reached target reboot.target - System Reboot.
+[ 2285.834650] radxa-cubie-a7a systemd[1]: Shutting down.
+[ 2285.956042] radxa-cubie-a7a systemd-shutdown[1]: Using hardware watchdog 'sunxi-wdt', version 0, device /dev/watchdog0
+[ 2285.956193] radxa-cubie-a7a systemd-shutdown[1]: Failed to set watchdog hardware timeout to 10min: Invalid argument
+[ 2285.968037] radxa-cubie-a7a systemd-shutdown[1]: Syncing filesystems and block devices.
+[ 2286.685208] radxa-cubie-a7a systemd-shutdown[1]: Sending SIGTERM to remaining processes...
+Current boot
+powervr 1800000.gpu: [drm] loaded firmware powervr/rogue_36.56.104.183_v1.fw
+powervr 1800000.gpu: [drm] FW version v1.0 (build 6852738 OS)
+[drm] Initialized powervr 1.0.0 for 1800000.gpu on minor 1
+60-a733-wayland.conf
+running

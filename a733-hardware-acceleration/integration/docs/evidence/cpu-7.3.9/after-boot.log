@@ -1,0 +1,9 @@
+cpu=0 before=1014000 after=1404000 kHz 20M loops=15.598 ms
+cpu=0 before=1404000 after=1612000 kHz 20M loops=14.098 ms
+cpu=0 before=1612000 after=1716000 kHz 20M loops=12.497 ms
+cpu=6 before=1508000 after=1898000 kHz 20M loops=11.033 ms
+cpu=6 before=1898000 after=2002000 kHz 20M loops=10.317 ms
+cpu=6 before=2002000 after=2002000 kHz 20M loops=10.003 ms
+cpu=7 before=1404000 after=1508000 kHz 20M loops=13.855 ms
+cpu=7 before=1508000 after=1716000 kHz 20M loops=12.105 ms
+cpu=7 before=1716000 after=1898000 kHz 20M loops=11.135 ms

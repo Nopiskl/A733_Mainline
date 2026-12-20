@@ -1,0 +1,6 @@
+start=2026-12-15T11:01:02+00:00 end=2026-12-15T11:11:06+00:00 wall_s=604
+cube_surface_commits=12820 periodic_samples=26 max_log_gap_s=26
+gears_reports=119 reported_frames=12779 reported_s=595.2
+gears_mean_fps_approx=21.47 min_interval_fps=18.943
+telemetry_samples=60 highest_zone_C=43.400 peak_gpu_MHz=1008
+timed_stop=True duration=True device=True cube_progress=True cube_coverage=True gears_coverage=True

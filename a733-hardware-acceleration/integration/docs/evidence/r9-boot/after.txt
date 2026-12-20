@@ -1,0 +1,25 @@
+2026-12-15T11:12:50Z
+7.3.8-a733-gpu1
+active VT: tty1
+getty@tty1 active
+serial-getty@ttyS0 active
+ssh active
+zramswap active
+a733-kwin-test inactive
+failed services: 0
+link Mbps: 1000
+one-shot selector and flag absent
+Image: OK
+initrd: OK
+sun60i-a733-cubie-a7a.dtb: OK
+boot.scr: OK
+trial.conf: OK
+/boot/extlinux/extlinux.conf: OK
+default l0
+label l0
+	menu label Debian GNU/Linux 13 (trixie) 6.6.98-8-aw2511
+label l0r
+	menu label Debian GNU/Linux 13 (trixie) 6.6.98-8-aw2511 (rescue target)
+rescue argument:
+single
+running

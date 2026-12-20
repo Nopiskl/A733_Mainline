@@ -1,0 +1,27 @@
+#!/bin/sh
+# This script is included only in the trial initramfs. /run is a tmpfs.
+case "${1:-}" in prereqs) exit 0 ;; esac
+case " $(cat /proc/cmdline) " in
+    *" a733_trial=1 "*) ;;
+    *) exit 0 ;;
+esac
+mkdir -p /run/systemd/system/timers.target.wants
+cat > /run/systemd/system/a733-trial-recovery.timer <<'UNIT'
+[Unit]
+Description=Return to the stock kernel if SSH is unavailable
+ConditionKernelCommandLine=a733_trial=1
+[Timer]
+OnBootSec=5min
+AccuracySec=2s
+Unit=a733-trial-recovery.service
+UNIT
+cat > /run/systemd/system/a733-trial-recovery.service <<'UNIT'
+[Unit]
+Description=Reboot to the stock Radxa boot menu
+ConditionKernelCommandLine=a733_trial=1
+ConditionPathExists=!/run/a733-ssh-confirmed
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl --no-block reboot
+UNIT
+ln -s ../a733-trial-recovery.timer /run/systemd/system/timers.target.wants/a733-trial-recovery.timer

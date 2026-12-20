@@ -1,0 +1,32 @@
+## Copyright (c) 2026, by-ai-for-ai. SPDX-License-Identifier: BSD-2-Clause-Patent
+[Defines]
+  INF_VERSION    = 0x0001001B
+  BASE_NAME      = SunxiHdmiDxe
+  FILE_GUID      = d0987218-c217-4557-8af5-9cb96b1880e3
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = SunxiHdmiDxeEntry
+
+[Sources]
+  SunxiHdmiDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  CubieA7APkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  DebugLib
+  IoLib
+  CacheMaintenanceLib
+  PcdLib
+
+[Depex]
+  TRUE
+
+[Pcd]
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferBase
+
+[Guids]
+  gEfiEventExitBootServicesGuid

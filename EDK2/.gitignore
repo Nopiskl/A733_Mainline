@@ -1,0 +1,18 @@
+# EDK2 builds and firmware images
+Build/
+Conf/
+*.fd
+*.uimg
+*.bin
+*.img
+*.fex
+*.o
+*.efi
+tools/installer/test/json_host
+
+# Host tooling
+__pycache__/
+*.pyc
+.vscode/
+*.swp
+*.bak

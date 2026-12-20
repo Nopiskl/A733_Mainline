@@ -1,0 +1,12 @@
+Subject: [PATCH] drm/imagination: advertise BXM-4-64 MC1 firmware to kmod
+
+Match the BVNC supported by the Armbian A733 patches. Include the required
+firmware in the module metadata for initramfs generators.
+
+--- a/drivers/gpu/drm/imagination/pvr_drv.c
++++ b/drivers/gpu/drm/imagination/pvr_drv.c
+@@ -1545,3 +1545,4 @@
+ MODULE_FIRMWARE("powervr/rogue_33.15.11.3_v1.fw");
+ MODULE_FIRMWARE("powervr/rogue_36.52.104.182_v1.fw");
+ MODULE_FIRMWARE("powervr/rogue_36.53.104.796_v1.fw");
++MODULE_FIRMWARE("powervr/rogue_36.56.104.183_v1.fw");

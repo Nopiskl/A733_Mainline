@@ -1,0 +1,62 @@
+Board model: Radxa Cubie A7A
+7.3.8-a733-gpu1
+/dev/mmcblk0p3 ext4
+mmcblk0     29.7G      
+├─mmcblk0p1   16M vfat /config
+├─mmcblk0p2  300M vfat /boot/efi
+└─mmcblk0p3 29.4G ext4 /
+zram0        1.9G swap [SWAP]
+Network: up
+Link Mbps: 1000
+HDMI: connected
+running
+ssh.service active
+zramswap.service active
+NAME       TYPE      SIZE USED PRIO
+/dev/zram0 partition 1.9G   0B  100
+/boot/extlinux/extlinux.conf: OK
+Image: OK
+initrd: OK
+sun60i-a733-cubie-a7a.dtb: OK
+boot.scr: OK
+trial.conf: OK
+trial selector and flag absent
+default l0
+label l0
+	menu label Debian GNU/Linux 13 (trixie) 6.6.98-8-aw2511
+label l0r
+	menu label Debian GNU/Linux 13 (trixie) 6.6.98-8-aw2511 (rescue target)
+CanSuspend: s "no"
+CanHibernate s "no"
+CanSuspendThenHibernate s "no"
+CanHybridSleep s "no"
+Id=sleep.target
+LoadState=masked
+
+Id=suspend.target
+LoadState=masked
+
+Id=hibernate.target
+LoadState=masked
+
+Id=suspend-then-hibernate.target
+LoadState=masked
+
+Id=hybrid-sleep.target
+LoadState=masked
+clientaliveinterval 60
+clientalivecountmax 10
+tcpkeepalive yes
+[AC][Display]
+DimDisplayWhenIdle=false
+TurnOffDisplayIdleTimeoutSec=-1
+TurnOffDisplayWhenIdle=false
+
+[AC][SuspendAndShutdown]
+AutoSuspendAction=0
+IdleAction=ignore
+R9 sleep incident:
+[ 1636.521568] radxa-cubie-a7a systemd-logind[519]: The system will suspend now!
+[ 1636.884050] radxa-cubie-a7a kernel: dwmac-sunxi 4500000.ethernet end0: Link is Down
+[ 1638.188211] radxa-cubie-a7a kernel: PM: suspend entry (deep)
+901.93 6777.88

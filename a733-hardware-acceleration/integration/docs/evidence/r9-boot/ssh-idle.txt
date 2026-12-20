@@ -1,0 +1,6 @@
+Independent SSH connection, no client keepalive, idle for 310 s.
+2026-12-15T11:03:06Z
+ssh-idle-310s-ok
+7.3.8-a733-gpu1
+active
+s "no"

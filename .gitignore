@@ -1,0 +1,7 @@
+# Local source trees and build output
+/armbian-build/
+/linux-7.3.8/
+/userpatches-a7a*/
+/a733-hardware-acceleration/out/
+__pycache__/
+*.pyc

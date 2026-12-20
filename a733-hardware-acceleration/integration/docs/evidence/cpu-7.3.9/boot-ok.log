@@ -1,0 +1,20 @@
+Linux radxa-cubie-a7a 7.3.9-edge-sun60iw2 #2 SMP PREEMPT Tue Dec 15 19:09:59 UTC 2026 aarch64 GNU/Linux
+armbian-a7a-cpub
+[    0.000000] cma: Reserved 128 MiB at 0x00000000f8000000
+[    0.610174] sun60i-a733-cpu-ccu 8870000.clock-controller: CPU-B clock: 520000000 Hz
+[    5.484542] powervr 1800000.gpu: [drm] loaded firmware powervr/rogue_36.56.104.183_v1.fw
+[   15.390507] cpufreq: cpufreq_policy_online: CPU0: Running at unlisted initial frequency: 494000 kHz, changing to: 780000 kHz
+[   15.395433] cpufreq: cpufreq_policy_online: CPU6: Running at unlisted initial frequency: 520000 kHz, changing to: 780000 kHz
+CPU-B parent pll-cpu-b
+Current governor schedutil
+CPU set 0-7
+KWin allowed CPUs 0-7
+kernel taint 4096
+kernel oops/warn/atomic scheduling count 0
+kernel out-of-tree modules
+aic_btusb
+aic8800_fdrv
+aic_load_fw
+	mode: "1920x1080": 60 148500 1920 2008 2052 2200 1080 1084 1089 1125 0x48 0x5
+CmaTotal:         131072 kB
+CmaFree:           92000 kB

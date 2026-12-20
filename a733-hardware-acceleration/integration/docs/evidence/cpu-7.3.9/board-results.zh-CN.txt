@@ -1,0 +1,59 @@
+Radxa Cubie A7A — Cortex-A76 大核调频实测
+2026-12-16 · Armbian EDGE 7.3.9-edge-sun60iw2 · Debian Trixie
+
+板端状态
+当前和默认内核均为 build@armbian-a7a-cpub #2。两颗 A76 共用 policy6，使用 schedutil。
+/boot/Image 指向 vmlinuz-7.3.9-edge-sun60iw2。内核与 System.map 已替换。
+未更换 U-Boot、TF-A、设备树、initramfs 或模块。保留了开机模块加载配置。
+板上旧内核已移除。临时测试模块和一次性引导文件已清理。没有再次重启。
+该板热重启未正常返回 SSH，现场断电重上后试启动成功。热重启问题仍需排查。
+本次直接替换了 linux-image-edge-sun60iw2 的两个文件。dpkg 记录的版本仍为 27.02.0-trunk。
+以后重装或更新内核包可能覆盖修复，更新后检查实际时钟和构建标识。
+本地已有的 .img 和 .deb 仍是修复前版本。
+
+根因与修改
+CPU6、CPU7 启动后使用 osc26M。CPU-B PLL 的预置值为 520 MHz，硬件未启用它。
+CPU-B 时钟有 CLK_SET_RATE_NO_REPARENT 标志。CPUFreq 的目标值变动时，父时钟没有变化。
+原内核的在线实验确认了父时钟问题，也触发了 scheduling while atomic 和一次 Oops。
+原 lpll_enable 在时钟自旋锁内调用会休眠的 ccu_helper_wait_for_lock。
+本地补丁改用 readl_poll_timeout_atomic，同时检查锁定和更新位，超时恢复寄存器。
+在 CCU 探测时，若大核仍在 26 MHz 且预置 PLL 频率在安全范围内，显式切换到专用 PLL。
+不改电压表和 PLL 倍频值。新内核记录 CPU-B 初始频率 520 MHz，然后 CPUFreq 选择 780 MHz。
+新启动未发现 Oops、原子上下文调度错误或内核 WARNING。外部 AIC 模块带来原有 taint 4096。
+
+测量
+同一个 AArch64 2000 万次递减循环，每核三次，按原始记录计算中位数。
+CPU6 从 866.248 ms 降为 10.317 ms。CPU7 从 866.198 ms 降为 12.105 ms。
+数据反映此微基准。短测试包含 schedutil 拉升频率的时间。
+12 个 OPP 升降各一次。24 次 cpuinfo_cur_freq、CCF 时钟和目标均一致。
+调压器报告 800000 至 1050000 微伏，逐档与 OPP 一致。未用外部仪表测量电压。
+CPU6 和 CPU7 各运行一份 OpenSSL SHA-256，45 次一秒采样全部为 2002000 kHz。
+各热区最高读数 54684 毫摄氏度。负载结束后 CPU-B 可降回 416000 kHz。
+KWin 和 Plasma 可调度至 CPU0–7。原有保护服务因 26 MHz 条件不满足而跳过。
+HDMI 仍为 1080p60，KWin 继续使用 QPainter。PowerVR 固件已自动加载。
+
+源文件和复测
+工作站路径均相对 armbian-build。补丁目录为 userpatches/kernel/archive/sun60iw2-7.3/。
+独立构建脚本 userpatches/a7a-cpu/build-image.sh 使用原始 7.3.9 工作树副本和隔离构建环境。
+完整构建的用户补丁目录也有同一修复。KDE 通过 modules-load.d 加载 sun50i_cpufreq_nvmem。
+CLI 的板级配置将该模块加入 MODULES_EDGE。没有重新编译完整发行版或烧写整盘镜像。
+板端记录和复测工具位于 /root/a7a-cpu-20261216-0305/。以 root 进入该目录。
+  sha256sum -c installed.sha256
+  cat /proc/version
+  cat /sys/kernel/debug/clk/cpu-b/clk_parent
+  cat /sys/devices/system/cpu/cpufreq/policy6/{affected_cpus,scaling_governor,cpuinfo_cur_freq}
+  ./measure 6
+  ./measure 7
+  taskset -c 0 python3 check-opp.py
+  taskset -c 0 python3 dual-load.py
+check-opp.py 临时切换 userspace 调速器，结束时恢复 schedutil。dual-load.py 持续 45 秒。
+本目录 tests/ 保存对应的板端原始日志和源码。before.log 与 after-boot.log 用于正式对比。
+after-live.log 和 live-failure.txt 属于原内核的临时测试。请勿重新加载旧测试模块。
+
+参考
+Armbian build 3f4972ab998a51c0fb169a6ca4d350bc26c6555f
+https://github.com/armbian/build/pull/11572
+patch/kernel/archive/sun60iw2-7.3/0070-*、0073-*、0074-*、0075-*
+Radxa BSP linux-aw2511 c1e36133583cd5cd01febe1e3f77b4ee9d03aa17
+../linux-aw2511/bsp/drivers/clk/sunxi-ng/ccu-sun60iw2-cpupll.c 第 305–308 行
+https://docs.kernel.org/driver-api/clk.html#locking

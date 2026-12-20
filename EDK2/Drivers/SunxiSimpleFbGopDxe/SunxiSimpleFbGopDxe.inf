@@ -1,0 +1,52 @@
+## @file
+#  Sunxi SimpleFB GOP driver for Radxa Cubie A7A (Allwinner A733).
+#
+#  Exposes the framebuffer shared with SunxiHdmiDxe as a single GOP mode.
+#  See docs/display.md for the DE352 scanout path.
+#
+#  Copyright (c) 2026, carpi-os contributors.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  INF_VERSION    = 0x00010005
+  BASE_NAME      = SunxiSimpleFbGopDxe
+  FILE_GUID      = 9F2D6F1C-7B3A-4D4E-8E1F-2C5A7B9D0E11
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 0.1
+  ENTRY_POINT    = SunxiSimpleFbGopEntry
+
+[Sources]
+  SunxiSimpleFbGopDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+  CubieA7APkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  UefiLib
+  DebugLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  DevicePathLib
+  IoLib
+  PcdLib
+  CacheMaintenanceLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid              ## PRODUCES
+  gEfiDevicePathProtocolGuid                  ## PRODUCES
+
+[Pcd]
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferBase
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferSize
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferWidth
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferHeight
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferPitch
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferFormat
+
+[Depex]
+  TRUE

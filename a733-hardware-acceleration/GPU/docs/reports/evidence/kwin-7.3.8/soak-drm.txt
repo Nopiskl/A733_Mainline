@@ -1,0 +1,33 @@
+2026-12-15T11:08:31Z
+TTY=tty8
+Active=yes
+LockedHint=no
+Refresh Rate: 60000
+Compositing Type: OpenGL
+OpenGL renderer string: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+OpenGL version string: 2.1 Mesa 26.1.6-1~bpo13+1
+OpenGL platform interface: EGL
+process=vkcube
+/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so
+/dev/dri/renderD128
+process=es2gears_waylan
+/usr/lib/aarch64-linux-gnu/libEGL_mesa.so.0.0.0
+/usr/lib/aarch64-linux-gnu/libgallium-26.1.6-1~bpo13+1.so
+/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so
+/dev/dri/renderD128
+process=kwin_wayland
+/usr/lib/aarch64-linux-gnu/libEGL_mesa.so.0.0.0
+/usr/lib/aarch64-linux-gnu/libgallium-26.1.6-1~bpo13+1.so
+/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so
+/dev/dri/card0
+/dev/dri/renderD128
+	crtc-pos=28x28+956+538
+	crtc-pos=1920x1080+0+0
+	crtc-pos=0x0+0+0
+	crtc-pos=0x0+0+0
+	crtc-pos=0x0+0+0
+	mode: "1920x1080": 60 148500 1920 2008 2052 2200 1080 1084 1089 1125 0x48 0x5
+connector[61]: HDMI-A-1
+/sys/bus/platform/drivers/powervr
+utc_epoch=1797332880 commits=8401
+utc_epoch=1797332903 commits=8911

@@ -1,0 +1,6 @@
+MESA: warning: Core count fetching is unimplemented. Setting 1 for now.
+WARNING: powervr is not a conformant Vulkan implementation, testing use only.
+EGL=Mesa Project
+GL_RENDERER=zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+GL_VERSION=OpenGL ES 2.0 Mesa 26.1.6-1~bpo13+1
+pixel_checks=PASS frames=300

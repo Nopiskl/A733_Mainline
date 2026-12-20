@@ -1,0 +1,47 @@
+节选自 Armbian 的 kde/display-fix/board-results.txt，保留第 1–12、14–46 行。
+
+Radxa Cubie A7A 实机记录    2026-12-16
+Armbian EDGE 7.3.9-edge-sun60iw2 | Debian 13 | Plasma 6.3.6 | Mesa 26.1.6-1~bpo13+1
+
+现场结果
+当前 SD 卡上，用户确认桌面响应流畅，鼠标移动和窗口拖动正常。HDMI-A-1 使用
+1920×1080、60 Hz、100% 缩放。桌面由 KWin QPainter 和 Qt Quick 软件后端绘制。
+开源 PowerVR 可以离屏渲染。这个会话无法给原生 Vulkan Wayland 窗口提供所需的交换链。
+保留原有镜像，未重刷系统，未更换内核、设备树或 U-Boot。
+
+实测顺序
+1. 首次开机缺少 initramfs 内的特定固件，powervr 探测返回 -2。原先 KWin 识别到
+   Vivante GC9000。手动重新绑定后 GPU 可用。将显示器从 75 Hz 改为 60 Hz 后信号恢复。
+2. 旧启动中，PowerVR 已被 KWin 通过 Zink 识别。CMA 共 32768 KiB，空闲仅
+   1796 KiB。一个 1080p 的 32 位缓冲区需要 8294400 字节。原 KWin 进程累计有
+   732 次 CREATE_DUMB 分配失败、366 次交换链缓冲区分配失败、7 次主线程停顿。
+   7 秒采样内分别为 8、4、0 次，整机 CPU 空闲约 86–87%，没有明显 I/O 等待。
+3. 在 SD 卡安装 /etc/initramfs-tools/hooks/a7a-powervr，重新生成并校验 initrd 和
+   U-Boot uInitrd，在 /boot/armbianEnv.txt 的 extraargs 中加入 cma=128M。
+   重启后 SSH 曾失联，用户表示准备现场冷启动，热重启可靠性未能独立确认。
+   新启动日志确认预留 128 MiB，powervr 自动加载 rogue_36.56.104.183_v1.fw。
+   KWin 确认使用 Zink / Vulkan 1.2 / PowerVR B-Series BXM-4-64 MC1。
+   分配失败消失，仍出现 13 次主线程停顿，ksplash 启动超时。单靠 CMA 无法解决卡顿。
+4. 启动后 CPUFreq 模块未加载。小核 494 MHz，大核 26 MHz。同样读取 8 MiB 并计算
+   SHA-256，CPU0 耗时 0.161 秒，CPU6/7 分别 1.089 和 1.079 秒，含管道和调度开销。
+   手动加载 sun50i_cpufreq_nvmem 后小核最高可到 1794 MHz。大核虽然有 policy6，
+   实际 cpuinfo_cur_freq 仍为 26000 kHz，debugfs 的 cpu-b 父时钟为 osc26M。
+   临时限制用户会话到 CPU0–5 后用户反馈有所改善。内核工作队列掩码试验后已恢复 ff。
+5. 保持 CPU 策略和 1080p60，在 GPU 合成下临时卸载 blur、contrast、shakecursor 后，
+   es2gears_wayland 的短采样约 7–9 FPS。改为 100% 缩放时仍约 7–9 FPS。
+   恢复 115% 进行同一 GTK 3 Wayland 客户端对照，再切换软件合成和缩放。
+   下面是 10 秒移动进度条的帧时钟回调，去掉前 1 秒。回调率不能等同于硬件扫描帧率，
+   也不能用来代表 3D 程序性能。各轮是独立登录或显示配置下的单次实测。
+   合成及缩放                每秒回调    中位间隔    P95 间隔    最大间隔
+   Zink + PowerVR  115%        4.09      240.2 ms    281.8 ms    282.8 ms
+   QPainter         115%       54.47       16.7 ms     28.9 ms    167.3 ms
+   QPainter         100%       59.73       16.7 ms     17.2 ms     18.7 ms
+   在 115% 软件合成时仍有光标残影。只改为 100% 后，用户确认指针和窗口正常。
+   DRM 暴露 1 个主平面、4 个叠加平面，没有独立光标平面。不能据此锁定残影的代码缺陷。
+   软件合成会话的 KWin 日志在复查时分配失败、交换链失败、主线程停顿均为 0。
+   CmaTotal 131072 KiB，CmaFree 92000 KiB。当前用户与 SDDM 输出配置已同步。
+6. wayland-info 中有 wl_shm，未列出 linux-dmabuf。a7a-pvr vkcube --wsi wayland --c 120
+   选择 PowerVR 后在创建交换链时失败，vulkaninfo 对 Wayland 报 ERROR_SURFACE_LOST_KHR。
+   eglinfo -p wayland 报 llvmpipe。a7a-pvr glxinfo -B 未找到 RGB GLX visual。
+   使用无窗口 EGL、Zink、PowerVR 对 64×64 像素缓冲区做 4 组清屏和 RGBA 读回，全部通过。
+   驱动仍有非一致性认证警告。这个结果不代表完整 GPU 桌面或所有 3D 应用可用。

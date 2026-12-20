@@ -1,0 +1,7 @@
+[ 1819.282329] BUG: scheduling while atomic: insmod/6059/0x00000002
+[ 1819.282714]  ccu_helper_wait_for_lock.part.0+0x60/0xc0
+[ 1819.282726]  ccu_helper_wait_for_lock+0x1c/0x40
+[ 1819.282734]  lpll_enable+0x80/0xa0
+[ 1819.283085] a7a_cpub: select result 0, clock 520000000 Hz, PLL=0xf8801400 mux=0x3000000
+[ 1819.283123] kernel BUG at mm/vmalloc.c:3529!
+[ 1819.283133] Internal error: Oops - BUG: 00000000f2000800 [#1]  SMP

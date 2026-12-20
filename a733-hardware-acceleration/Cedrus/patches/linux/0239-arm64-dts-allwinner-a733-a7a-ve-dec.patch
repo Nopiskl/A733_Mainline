@@ -1,0 +1,145 @@
+Subject: [PATCH] arm64: dts: allwinner: enable VE_DEC on Cubie A7A
+
+Keep the decoder disabled on other boards. Describe both SRAM muxes
+and require the VE power domain in the binding.
+
+Adapted from Piotr Oniszczuk (MiniMyth2), with Claude Opus 5.5.
+Source: https://github.com/warpme/minimyth2/blob/8a7490696f697b42409bf7ada8cc8a80afda876c/script/kernel/linux-7.3/files/6212-arm64-dts-allwinner-sun60i-a733-Add-video-engine-dec.patch
+---
+diff --git a/Documentation/devicetree/bindings/media/allwinner,sun4i-a10-video-engine.yaml b/Documentation/devicetree/bindings/media/allwinner,sun4i-a10-video-engine.yaml
+index 932043d..59c435c 100644
+--- a/Documentation/devicetree/bindings/media/allwinner,sun4i-a10-video-engine.yaml
++++ b/Documentation/devicetree/bindings/media/allwinner,sun4i-a10-video-engine.yaml
+@@ -24,6 +24,10 @@ properties:
+       - allwinner,sun50i-a64-video-engine
+       - allwinner,sun50i-h5-video-engine
+       - allwinner,sun50i-h6-video-engine
++      - allwinner,sun60i-a733-video-engine
++
++  power-domains:
++    maxItems: 1
+ 
+   reg:
+     maxItems: 1
+@@ -48,11 +52,13 @@ properties:
+ 
+   allwinner,sram:
+     $ref: /schemas/types.yaml#/definitions/phandle-array
++    minItems: 1
++    maxItems: 2
+     items:
+-      - items:
+-          - description: phandle to SRAM
+-          - description: register value for device
+-    description: Phandle to the device SRAM
++      items:
++        - description: phandle to SRAM
++        - description: register value for device
++    description: The A733 claims the VE section followed by SRAM C.
+ 
+   iommus:
+     minItems: 1
+@@ -86,6 +92,22 @@ required:
+   - allwinner,sram
+ 
+ allOf:
++  - if:
++      properties:
++        compatible:
++          const: allwinner,sun60i-a733-video-engine
++    then:
++      properties:
++        allwinner,sram:
++          minItems: 2
++      required:
++        - power-domains
++    else:
++      properties:
++        allwinner,sram:
++          maxItems: 1
++        power-domains: false
++
+   - if:
+       properties:
+         compatible:
+diff --git a/arch/arm64/boot/dts/allwinner/sun60i-a733-cubie-a7a.dts b/arch/arm64/boot/dts/allwinner/sun60i-a733-cubie-a7a.dts
+index f89ae6e..436dd40 100644
+--- a/arch/arm64/boot/dts/allwinner/sun60i-a733-cubie-a7a.dts
++++ b/arch/arm64/boot/dts/allwinner/sun60i-a733-cubie-a7a.dts
+@@ -681,3 +681,7 @@ hdmi_out_con: endpoint {
+ &npu {
+ 	status = "okay";
+ };
++
++&ve_dec {
++	status = "okay";
++};
+diff --git a/arch/arm64/boot/dts/allwinner/sun60i-a733.dtsi b/arch/arm64/boot/dts/allwinner/sun60i-a733.dtsi
+index 2098519..ce3aff5 100644
+--- a/arch/arm64/boot/dts/allwinner/sun60i-a733.dtsi
++++ b/arch/arm64/boot/dts/allwinner/sun60i-a733.dtsi
+@@ -148,6 +148,23 @@ gpu: gpu@1800000 {
+ 			status = "disabled";
+ 		};
+ 
++		ve_dec: video-codec@1c0e000 {
++			compatible = "allwinner,sun60i-a733-video-engine";
++			reg = <0x01c0e000 0x2000>;
++			interrupts = <GIC_SPI 49 IRQ_TYPE_LEVEL_HIGH>;
++			clocks = <&ccu CLK_BUS_VE_DEC0>, <&ccu CLK_VE_DEC0>,
++				 <&ccu CLK_MBUS_VE_DEC0>;
++			clock-names = "ahb", "mod", "ram";
++			/* The vendor driver always runs the decoder from PLL_VE0. */
++			assigned-clocks = <&ccu CLK_PLL_VE0>, <&ccu CLK_VE_DEC0>;
++			assigned-clock-parents = <0>, <&ccu CLK_PLL_VE0>;
++			assigned-clock-rates = <600000000>, <600000000>;
++			resets = <&ccu RST_BUS_VE_DEC0>;
++			allwinner,sram = <&ve_sram 1>, <&de2_sram 1>;
++			power-domains = <&pck600 PD_VE_DEC>;
++			status = "disabled";
++		};
++
+ 		bus@5000000 {
+ 			compatible = "simple-bus";
+ 			#address-cells = <1>;
+@@ -676,6 +693,40 @@ syscon: syscon@3000000 {
+ 			#address-cells = <1>;
+ 			#size-cells = <1>;
+ 			ranges;
++
++			/*
++			 * The vendor VE driver clears SYS_CFG 0x0 bit 0 (SRAM
++			 * to VE) and 0x4 bit 24 (SRAM C out of boot mode),
++			 * exactly like the A523 VE/C sections. The A733 manual
++			 * does not list these SRAMs, so the A523 locations are
++			 * used, trimmed to stay clear of SRAM A2 at 0x40000.
++			 */
++			sram@28000 {
++				compatible = "mmio-sram";
++				reg = <0x00028000 0x18000>;
++				#address-cells = <1>;
++				#size-cells = <1>;
++				ranges = <0 0x00028000 0x18000>;
++
++				de2_sram: sram-section@0 {
++					compatible = "allwinner,sun50i-h616-sram-c",
++						     "allwinner,sun50i-a64-sram-c";
++					reg = <0x00000 0x18000>;
++				};
++			};
++
++			sram@1a00000 {
++				compatible = "mmio-sram";
++				reg = <0x01a00000 0x200000>;
++				#address-cells = <1>;
++				#size-cells = <1>;
++				ranges = <0 0x01a00000 0x200000>;
++
++				ve_sram: sram-section@0 {
++					compatible = "allwinner,sun50i-h616-ve-sram";
++					reg = <0x000000 0x200000>;
++				};
++			};
+ 		};
+ 
+ 		sid: efuse@3006000 {

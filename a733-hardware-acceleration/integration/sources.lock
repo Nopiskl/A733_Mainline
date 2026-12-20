@@ -1,0 +1,64 @@
+{
+  "board": "Radxa Cubie A7A",
+  "profile": "R9 U-Boot, Debian 13, Linux 7.3.8. For Armbian Edge use integration/edge/.",
+  "linux": {
+    "url": "https://github.com/gregkh/linux.git",
+    "tag": "v7.3.8",
+    "commit": "5c986616994475d0e5f56f22dfddd2fadcd2c07b",
+    "license": "GPL-2.0-only with Linux-syscall-note for applicable UAPI",
+    "branch": "a733/7.3.8-gpu",
+    "patched_tree": "d2bf386a80a18bc61e248ffc63cdf5e797d4a2a9",
+    "series": "integration/patches/linux/series",
+    "series_count": 239,
+    "series_sha256": "bd687d98f2acf267c92561e722d8095fb09d03564ab2d1e9570e442104257120",
+    "patches_sha256_file": "integration/patches/linux/sha256sums",
+    "patches_sha256_file_digest": "e75a461a3505b5e8fee55c8b92b8a393fa6c472e19971e2297b03c3b2e61ca13",
+    "release": "7.3.8-a733-gpu1",
+    "config_with_zram": "integration/config/a733-gpu1.config",
+    "config_with_zram_sha256": "d503323eaab04fbe4016cf5dc10992d381c16c8caf85634184e2d98a2dab436c",
+    "original_series_sha256": "81515515718c27cecebadf13a37c23d0175ac7f06f15512a728d53fdc83bb7bd",
+    "original_patches_sha256_file_digest": "8e3ddffbd00b8a04f3565034a77a2cd9d820a69e6c133fc12c732fb1dc7389b0",
+    "replay_path": "../linux-7.3.8"
+  },
+  "armbian": {
+    "url": "https://github.com/armbian/build.git",
+    "commit": "75472e6eb96f46129ff47a49059832d25ea64ce1",
+    "patches": "patch/kernel/archive/sun60iw2-7.3",
+    "patch_count": 237,
+    "local_changes": [
+      "0215 context for reg_usb1_vbus",
+      "0235 R9 BL31 16 MiB",
+      "0236 BXM firmware metadata"
+    ],
+    "license": "GPL-2.0, see upstream files for individual licenses",
+    "path": "../armbian-build",
+    "edge_config_sha256": "b34f609bb81910dd1648e9d68e66b644eb984197e2cd28d07b428f0934690f79"
+  },
+  "gpu_firmware": {
+    "url": "https://raw.githubusercontent.com/armbian/firmware/316863bcae02ba6829e65f479e35cac8ebf4d657/powervr/rogue_36.56.104.183_v1.fw",
+    "sha256": "3974e79f77e0228f6a76d9523bc77a638e679f05e0e97afcb1aa27e7f870c072",
+    "version": "1.0 build 6852738 OS",
+    "license_reference": "https://github.com/armbian/firmware/pull/164",
+    "scope": "per-kernel firmware updates directory only"
+  },
+  "toolchain": {
+    "host": "Ubuntu 20.04 x86_64, gcc 9.4.0",
+    "kernel": "aarch64-openwrt-linux-gnu GCC 13.2.0, binutils 2.42",
+    "tests": "aarch64-none-linux-gnu GCC 10.3.1"
+  },
+  "boot01": {
+    "bootloader": "2026.04-6-boot-dlan17-g7358ae9f6c72",
+    "rootfs": "Radxa Debian 13 KDE R9",
+    "mesa": "26.1.6-1~bpo13+1",
+    "vulkan_loader": "1.4.309.0-1",
+    "image_sha256": "e328f786d0d4b4023de57084648d87def6fde06625d3595a227e264fb06662d9",
+    "bundle_sha256": "0f91d2a0e551fbd75b733b0bd7ba72ca21e31f5a6e26d7fc3b41004e48bc3bdb",
+    "late_zram_module_sha256": "dd2b10b33d469b98cf55884bb8f7e319ae0e44c68336e74dd1f3742614a924ea",
+    "config": "integration/config/first-boot.config",
+    "config_sha256": "a15185c724ac494fcfba2618cab978d78025e8ff73f41c7cd91805720c807e62"
+  },
+  "rebuild_with_zram": {
+    "image_sha256": "5553060aa6a039c703555b54b993c4925e283b2180f5b603c8e7af5180a873b3",
+    "bundle_sha256": "d5a7327c9f42a571dd0a4460be292d1079311c29e1f024400fbcc22a0d4e5707"
+  }
+}

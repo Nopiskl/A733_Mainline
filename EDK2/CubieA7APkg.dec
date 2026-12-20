@@ -1,0 +1,85 @@
+## @file
+#  Radxa Cubie A7A (Allwinner A733) package declarations.
+#
+#  Copyright (c) 2024, 2026, carpi-os contributors.
+#  DesignWare EQoS protocol declaration from edk2-porting/edk2-rk3588.
+#  Copyright (c) 2007-2021, Intel Corporation. All rights reserved.
+#  Copyright (c) 2012-2014, ARM Ltd. All rights reserved.
+#  Copyright (c) 2018, Linaro. All rights reserved.
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+##
+
+[Defines]
+  DEC_SPECIFICATION = 0x0001001C
+  PACKAGE_NAME      = CubieA7APkg
+  PACKAGE_GUID      = 5B8F1A7E-3D2C-4E91-AB76-F1C4D3E5B6A7
+  PACKAGE_VERSION   = 0.1
+
+[Includes]
+  Include
+
+[LibraryClasses]
+  ## @libraryclass  Decode one LZMA2 .xz block (XZ Embedded, 0BSD).
+  XzDecodeLib|Include/Library/XzDecodeLib.h
+  ##  @libraryclass  Software renderer and screens for the graphical main menu and installer.
+  ByaiGfxLib|Include/Library/ByaiGfxLib.h
+  ##  @libraryclass  Drive A733 GPIOs (main PIO + R_PIO).
+  A733GpioLib|Include/Library/A733GpioLib.h
+  ##  @libraryclass  Per-board description table (pins/switches the shared drivers touch).
+  A733BoardLib|Include/Library/A733BoardLib.h
+  ##  @libraryclass  EDID parsing, pure logic, host-testable.
+  A733EdidLib|Include/Library/A733EdidLib.h
+
+[Guids]
+  # {4a733001-dead-beef-cafe-a733a733a733}
+  gA733TokenSpaceGuid = { 0x4a733001, 0xdead, 0xbeef, { 0xca, 0xfe, 0xa7, 0x33, 0xa7, 0x33, 0xa7, 0x33 } }
+  gCubieA7ATokenSpaceGuid = { 0x4E2C9F1A, 0x6B5D, 0x4F3E, { 0x8A, 0x71, 0xC2, 0xD4, 0xE5, 0xF6, 0x07, 0x18 } }
+
+[Protocols]
+  gA733WifiProtocolGuid    = { 0x5e2a9c41, 0x7b3d, 0x4f08, { 0x9a, 0x61, 0xa7, 0x33, 0x0d, 0x0c, 0x00, 0x02 } }
+  gSunxiSdNvProtocolGuid   = { 0x6c4d8e15, 0x2a97, 0x4b3f, { 0x8d, 0x52, 0xa7, 0x33, 0x0d, 0x0c, 0x00, 0x03 } }
+  gOhciDeviceProtocolGuid = { 0x3e7fb0c4, 0xffd6, 0x401f, { 0xa8, 0x23, 0x95, 0x79, 0x5a, 0xf8, 0x60, 0xbd } }
+  gDwcEqosPlatformDeviceProtocolGuid = { 0x60975136, 0x4601, 0x41b3, { 0xbf, 0x9a, 0x90, 0xe9, 0x59, 0xfc, 0xb0, 0x02 } }
+
+[PcdsFixedAtBuild]
+  # UART
+  gA733TokenSpaceGuid.PcdA733UartBase|0x02500000|UINT64|0x00000001
+  gA733TokenSpaceGuid.PcdA733UartClockHz|24000000|UINT32|0x00000002
+
+  # GICv3
+  gA733TokenSpaceGuid.PcdA733GicDistBase|0x03400000|UINT64|0x00000010
+  gA733TokenSpaceGuid.PcdA733GicRedistBase|0x03460000|UINT64|0x00000011
+
+  # System timer frequency
+  gA733TokenSpaceGuid.PcdA733TimerFrequencyHz|24000000|UINT32|0x00000020
+
+  # DRAM base (passed to EDK2 memory map)
+  gA733TokenSpaceGuid.PcdA733DramBase|0x40000000|UINT64|0x00000030
+
+  # OS installer (InstallOs): manifest URL (the .sig is fetched from URL + ".sig") and this board's id in the
+  # manifest "boards" lists. Empty URL = no mirror configured; the Shell argument still overrides it.
+  gA733TokenSpaceGuid.PcdInstallOsManifestUrl|L""|VOID*|0x00000100
+  gA733TokenSpaceGuid.PcdInstallOsBoardId|""|VOID*|0x00000101
+
+  ## Physical framebuffer base shared by SunxiHdmiDxe and SunxiSimpleFbGopDxe.
+  #  A zero value disables the SimpleFB GOP driver.
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferBase|0x0|UINT64|0x00000001
+
+  ## Size in bytes of the framebuffer region.
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferSize|0x0|UINT64|0x00000002
+
+  ## Visible width in pixels.
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferWidth|0|UINT32|0x00000003
+
+  ## Visible height in pixels.
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferHeight|0|UINT32|0x00000004
+
+  ## Pitch (bytes per scanline). 0 => assume Width * 4.
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferPitch|0|UINT32|0x00000005
+
+  ## Pixel format, matches EFI_GRAPHICS_PIXEL_FORMAT enum:
+  #    0 = PixelRedGreenBlueReserved8BitPerColor
+  #    1 = PixelBlueGreenRedReserved8BitPerColor
+  #    2 = PixelBitMask
+  #    3 = PixelBltOnly
+  gCubieA7ATokenSpaceGuid.PcdSunxiFramebufferFormat|1|UINT32|0x00000006

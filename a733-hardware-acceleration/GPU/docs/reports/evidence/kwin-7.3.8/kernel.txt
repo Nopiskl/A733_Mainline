@@ -1,0 +1,21 @@
+2026-12-15T11:11:13Z
+7.3.8-a733-gpu1
+[    7.797043] radxa-cubie-a7a kernel: [drm] Initialized sun4i-drm 1.0.0 for display-engine on minor 0
+[    7.826703] radxa-cubie-a7a kernel: powervr 1800000.gpu: [drm] loaded firmware powervr/rogue_36.56.104.183_v1.fw
+[    7.826981] radxa-cubie-a7a kernel: powervr 1800000.gpu: [drm] FW version v1.0 (build 6852738 OS)
+[    7.827873] radxa-cubie-a7a kernel: [drm] Initialized powervr 1.0.0 for 1800000.gpu on minor 1
+Kernel entries for the second run
+No matching GPU, DRM, IOMMU or error entries
+GPU frequencies (Hz)
+400000000 600000000 800000000 1008000000
+     From  :   To
+           : 400000000 600000000 8000000001008000000   time(ms)
+  400000000:         0         0         0       152     30796
+  600000000:        62         0         0         7      5820
+* 800000000:         3         2         0         4       648
+ 1008000000:        87        67        10         0    927536
+Total transition : 394
+Current boot
+running
+active
+1431.06 10593.03

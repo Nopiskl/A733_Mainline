@@ -1,0 +1,17 @@
+Subject: [PATCH] arm64: dts: allwinner: reserve the R9 secure firmware range on A7A
+
+Use the complete 16 MiB range reserved in the R9 sun60iw2p1.dtsi
+when retaining the original boot chain. Keep Armbian's no-map flag.
+This is specific to the R9 boot experiment and follows Armbian 0216.
+
+--- a/arch/arm64/boot/dts/allwinner/sun60i-a733-cubie-a7a.dts
++++ b/arch/arm64/boot/dts/allwinner/sun60i-a733-cubie-a7a.dts
+@@ -31,7 +31,7 @@
+ 		ranges;
+ 
+ 		tf-a@48000000 {
+-			reg = <0x0 0x48000000 0x0 0x200000>;
++			reg = <0x0 0x48000000 0x0 0x1000000>;
+ 			no-map;
+ 		};
+ 	};

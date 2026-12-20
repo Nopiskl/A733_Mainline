@@ -1,0 +1,37 @@
+2026-12-15T15:06:06Z
+Read-only preflight for restore-r9-menu.sh, no menu changes
+All preflight checks passed. No reboot performed.
+R9 kernel, initrd and DTB directory present. Both menu comparisons passed.
+R9 initramfs entries matching vendor GPU module or libraries:
+none
+Current systemd sleep and SSH policy
+Id=sleep.target
+LoadState=masked
+
+Id=suspend.target
+LoadState=masked
+
+Id=hibernate.target
+LoadState=masked
+
+Id=hybrid-sleep.target
+LoadState=masked
+
+Id=suspend-then-hibernate.target
+LoadState=masked
+clientaliveinterval 60
+clientalivecountmax 10
+tcpkeepalive yes
+[Login]
+IdleAction=ignore
+[Sleep]
+AllowSuspend=no
+AllowHibernation=no
+AllowSuspendThenHibernate=no
+AllowHybridSleep=no
+DimDisplayWhenIdle=false
+TurnOffDisplayWhenIdle=false
+AutoSuspendAction=0
+Failed services:
+0
+All GPU-related kernel log errors on this boot:

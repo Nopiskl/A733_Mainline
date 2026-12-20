@@ -1,0 +1,75 @@
+2026-12-15T11:23:41Z
+Name=radxa
+Desktop=KDE
+Type=wayland
+Active=yes
+State=active
+LockedHint=no
+[kwin_wayland] radxa /usr/bin/kwin_wayland
+/usr/lib/aarch64-linux-gnu/libEGL.so.1.1.0
+/usr/lib/aarch64-linux-gnu/libEGL_mesa.so.0.0.0
+/usr/lib/aarch64-linux-gnu/libgallium-26.1.6-1~bpo13+1.so
+/usr/lib/aarch64-linux-gnu/libgbm.so.1.0.0
+/usr/lib/aarch64-linux-gnu/libvulkan_lvp.so
+/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so
+/dev/dri/card0
+/dev/dri/renderD128
+PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+KWIN_DRM_DEVICES=/dev/dri/by-path/platform-display-engine-card
+XDG_SESSION_TYPE=wayland
+[plasmashell] radxa /usr/bin/plasmashell
+/usr/lib/aarch64-linux-gnu/libEGL.so.1.1.0
+/usr/lib/aarch64-linux-gnu/libEGL_mesa.so.0.0.0
+/usr/lib/aarch64-linux-gnu/libgallium-26.1.6-1~bpo13+1.so
+/usr/lib/aarch64-linux-gnu/libgbm.so.1.0.0
+/usr/lib/aarch64-linux-gnu/libvulkan_lvp.so
+/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so
+/dev/dri/renderD128
+PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+KWIN_DRM_DEVICES=/dev/dri/by-path/platform-display-engine-card
+WAYLAND_DISPLAY=wayland-0
+XDG_SESSION_TYPE=wayland
+[kded6] radxa /usr/bin/kded6
+/usr/lib/aarch64-linux-gnu/libEGL.so.1.1.0
+/usr/lib/aarch64-linux-gnu/libEGL_mesa.so.0.0.0
+/usr/lib/aarch64-linux-gnu/libgallium-26.1.6-1~bpo13+1.so
+/usr/lib/aarch64-linux-gnu/libgbm.so.1.0.0
+/usr/lib/aarch64-linux-gnu/libvulkan_lvp.so
+/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so
+/dev/dri/renderD128
+PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+KWIN_DRM_DEVICES=/dev/dri/by-path/platform-display-engine-card
+WAYLAND_DISPLAY=wayland-0
+XDG_SESSION_TYPE=wayland
+[Xwayland] radxa /usr/bin/Xwayland
+/usr/lib/aarch64-linux-gnu/libEGL.so.1.1.0
+/usr/lib/aarch64-linux-gnu/libEGL_mesa.so.0.0.0
+/usr/lib/aarch64-linux-gnu/libgallium-26.1.6-1~bpo13+1.so
+/usr/lib/aarch64-linux-gnu/libgbm.so.1.0.0
+/usr/lib/aarch64-linux-gnu/libvulkan_lvp.so
+/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so
+/dev/dri/card0
+/dev/dri/renderD128
+KWIN_DRM_DEVICES=/dev/dri/by-path/platform-display-engine-card
+PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+WAYLAND_DISPLAY=wayland-0
+XDG_SESSION_TYPE=wayland
+[ksmserver] radxa /usr/bin/ksmserver
+/usr/lib/aarch64-linux-gnu/libEGL.so.1.1.0
+/usr/lib/aarch64-linux-gnu/libgallium-26.1.6-1~bpo13+1.so
+/usr/lib/aarch64-linux-gnu/libvulkan_lvp.so
+/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so
+/dev/dri/renderD128
+PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1
+KWIN_DRM_DEVICES=/dev/dri/by-path/platform-display-engine-card
+WAYLAND_DISPLAY=wayland-0
+XDG_SESSION_TYPE=wayland
+total 0
+lrwxrwxrwx 1 root root  8 Dec 15 10:47 platform-1800000.gpu-card -> ../card1
+lrwxrwxrwx 1 root root 13 Dec 15 10:47 platform-1800000.gpu-render -> ../renderD128
+lrwxrwxrwx 1 root root  8 Dec 15 10:47 platform-display-engine-card -> ../card0
+lrwxrwxrwx 1 root root  8 Dec 15 10:47 platform-etnaviv-card -> ../card2
+lrwxrwxrwx 1 root root 13 Dec 15 10:47 platform-etnaviv-render -> ../renderD129
+total 4
+-rw-r--r-- 1 root root 137 Dec 15 11:20 60-a733-wayland.conf
+up 36 minutes

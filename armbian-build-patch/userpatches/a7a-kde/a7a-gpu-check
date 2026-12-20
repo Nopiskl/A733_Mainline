@@ -1,0 +1,31 @@
+#!/bin/sh
+# Run in Konsole. Keep session and per-command PowerVR results separate.
+set -u
+export LC_ALL=C
+uname -r
+printf 'Session: %s\n' "${XDG_SESSION_TYPE:-unknown}"
+for dev in /sys/class/drm/card[0-9]/device/driver /sys/class/drm/renderD*/device/driver; do
+    [ -L "$dev" ] && printf '%s -> %s\n' "$dev" "$(readlink -f "$dev")"
+done
+for f in /sys/class/drm/card*-HDMI-*/status; do
+    [ -r "$f" ] && printf '%s: %s\n' "$f" "$(cat "$f")"
+done
+if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    echo 'Current Wayland session'
+    timeout 15 qdbus6 org.kde.KWin /KWin supportInformation |
+        grep -E '^Name: HDMI|^Geometry:|^Refresh Rate:|^Compositing Type:|^OpenGL (vendor|renderer|version|platform)'
+    timeout 15 wayland-info | head -n 12
+    timeout 30 eglinfo -B 2>&1 | grep -Ei 'platform:|EGL driver name|renderer|failed'
+fi
+if [ -n "${DISPLAY:-}" ]; then
+    echo 'Current X11 / Xwayland renderer'
+    timeout 20 glxinfo -B
+fi
+echo 'Default Vulkan devices'
+timeout 30 vulkaninfo --summary 2>&1 | grep -E 'deviceName |driverID |driverInfo |ERROR'
+echo 'PowerVR Vulkan only'
+timeout 30 a7a-pvr vulkaninfo --summary || exit 1
+if [ -n "${DISPLAY:-}" ]; then
+    echo 'Zink over PowerVR'
+    timeout 20 a7a-pvr glxinfo -B
+fi

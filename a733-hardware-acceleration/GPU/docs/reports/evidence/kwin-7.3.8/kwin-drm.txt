@@ -1,0 +1,54 @@
+compositingMode: 1
+Name: HDMI-A-1
+Geometry: 0,0,1670x939
+Refresh Rate: 60000
+Compositing
+Compositing is active
+Compositing Type: OpenGL
+OpenGL vendor string: Mesa
+OpenGL renderer string: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+OpenGL version string: 2.1 Mesa 26.1.6-1~bpo13+1
+OpenGL platform interface: EGL
+OpenGL shading language version string: 1.20
+Driver: Unknown
+GPU class: Unknown
+OpenGL version: 2.1
+GLSL version: 1.20
+OpenGL 2 Shaders are used
+Render nodes by process
+command dev master a
+es2gears_waylan 128 n n
+kwin_wayland 128 n n
+vkcube 128 n n
+kwin_wayland
+/usr/lib/aarch64-linux-gnu/libEGL.so.1.1.0
+/usr/lib/aarch64-linux-gnu/libEGL_mesa.so.0.0.0
+/usr/lib/aarch64-linux-gnu/libgallium-26.1.6-1~bpo13+1.so
+/usr/lib/aarch64-linux-gnu/libgbm.so.1.0.0
+/usr/lib/aarch64-linux-gnu/libvulkan.so.1.4.309
+/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so
+vkcube
+/usr/lib/aarch64-linux-gnu/libvulkan.so.1.4.309
+/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so
+es2gears_waylan
+/usr/lib/aarch64-linux-gnu/libEGL.so.1.1.0
+/usr/lib/aarch64-linux-gnu/libEGL_mesa.so.0.0.0
+/usr/lib/aarch64-linux-gnu/libgallium-26.1.6-1~bpo13+1.so
+/usr/lib/aarch64-linux-gnu/libgbm.so.1.0.0
+/usr/lib/aarch64-linux-gnu/libvulkan.so.1.4.309
+/usr/lib/aarch64-linux-gnu/libvulkan_powervr_mesa.so
+		format=AB30 little-endian (0x30334241)
+	crtc-pos=1920x1080+0+0
+	active=1
+	self_refresh_active=0
+	mode: "1920x1080": 60 148500 1920 2008 2052 2200 1080 1084 1089 1125 0x48 0x5
+connector[61]: HDMI-A-1
+connector[65]: Writeback-1
+400000000 600000000 800000000 1008000000
+     From  :   To
+           : 400000000 600000000 8000000001008000000   time(ms)
+  400000000:         0         0         0       101     27208
+  600000000:        62         0         0         7      5820
+  800000000:         3         2         0         3       564
+*1008000000:        36        67         8         0    313136
+Total transition : 289

@@ -1,0 +1,61 @@
+kernel=7.3.8-a733-gpu1
+Radxa Cubie A7A
+renderD128 driver=/sys/bus/platform/drivers/powervr
+renderD129 driver=/sys/bus/platform/drivers/etnaviv
+card0 driver=/sys/bus/platform/drivers/sun4i-drm
+card1 driver=/sys/bus/platform/drivers/powervr
+card2 driver=/sys/bus/platform/drivers/etnaviv
+/sys/class/drm/card0-HDMI-A-1/status connected
+3974e79f77e0228f6a76d9523bc77a638e679f05e0e97afcb1aa27e7f870c072  /lib/firmware/updates/7.3.8-a733-gpu1/powervr/rogue_36.56.104.183_v1.fw
+1db1c399c17401d1f79d46c880db81c724d748c784d4639433b076aba2f9c0d2  /lib/firmware/powervr/rogue_36.56.104.183_v1.fw
+asahi_icd.json
+broadcom_icd.json
+freedreno_icd.json
+gfxstream_vk_icd.json
+img_icd.json
+intel_icd.json
+lvp_icd.json
+nouveau_icd.json
+panfrost_icd.json
+powervr_mesa_icd.json
+radeon_icd.json
+virtio_icd.json
+50_mesa.json
+libegl-mesa0 26.1.6-1~bpo13+1
+libegl1 1.7.0-1+b2
+libgl1-mesa-dri 26.1.6-1~bpo13+1
+libvulkan1 1.4.309.0-1
+mesa-vulkan-drivers 26.1.6-1~bpo13+1
+WARNING: powervr is not a conformant Vulkan implementation, testing use only.
+Vulkan Instance Version: 1.4.309
+	deviceType         = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU
+	deviceName         = PowerVR B-Series BXM-4-64 MC1
+	driverName         = Imagination open-source Mesa driver
+	driverInfo         = Mesa 26.1.6-1~bpo13+1
+MESA: error: ZINK: failed to choose pdev
+libEGL warning: egl: failed to create dri2 screen
+GBM platform:
+EGL vendor string: Mesa Project
+OpenGL compatibility profile renderer: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+OpenGL ES profile renderer: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+Wayland platform:
+EGL vendor string: Mesa Project
+OpenGL compatibility profile renderer: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+OpenGL ES profile renderer: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+X11 platform:
+eglinfo: eglInitialize failed
+Surfaceless platform:
+EGL vendor string: Mesa Project
+OpenGL compatibility profile renderer: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+OpenGL ES profile renderer: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+Device platform:
+Platform Device platform:
+EGL vendor string: Mesa Project
+OpenGL compatibility profile renderer: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+OpenGL ES profile renderer: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+Platform Device platform:
+eglinfo: eglInitialize failed
+Platform Device platform:
+EGL vendor string: Mesa Project
+OpenGL compatibility profile renderer: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+OpenGL ES profile renderer: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))

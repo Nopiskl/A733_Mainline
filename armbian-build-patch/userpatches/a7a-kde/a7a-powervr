@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+case "${1:-}" in
+    prereqs) exit 0 ;;
+esac
+# A733 needs this BVNC even if modinfo does not list its firmware.
+. /usr/share/initramfs-tools/hook-functions
+fw=/usr/lib/firmware/powervr/rogue_36.56.104.183_v1.fw
+test -s "$fw"
+if [ ! -s "$DESTDIR$fw" ]; then
+    copy_file firmware "$fw"
+fi
+cmp "$fw" "$DESTDIR$fw"

@@ -1,0 +1,29 @@
+Default R9 userland on trial kernel, EGL_PLATFORM=surfaceless
+libEGL warning: MESA-LOADER: failed to open powervr: /usr/local/lib/dri/powervr_dri.so: cannot open shared object file: No such file or directory (search paths /usr/local/lib/dri, suffix _dri)
+
+libEGL warning: MESA-LOADER: failed to open etnaviv: /usr/local/lib/dri/etnaviv_dri.so: cannot open shared object file: No such file or directory (search paths /usr/local/lib/dri, suffix _dri)
+
+libEGL warning: MESA-LOADER: failed to open powervr: /usr/local/lib/dri/powervr_dri.so: cannot open shared object file: No such file or directory (search paths /usr/local/lib/dri, suffix _dri)
+
+libEGL warning: MESA-LOADER: failed to open etnaviv: /usr/local/lib/dri/etnaviv_dri.so: cannot open shared object file: No such file or directory (search paths /usr/local/lib/dri, suffix _dri)
+
+EGL=Mesa Project
+GL_RENDERER=softpipe
+GL_VERSION=OpenGL ES 3.1 Mesa 24.0.1
+pixel_checks=PASS frames=10
+default_exit=2
+Mesa PowerVR ICD, no experimental opt-in
+'DISPLAY' environment variable not set... skipping surface info
+MESA: warning: Core count fetching is unimplemented. Setting 1 for now.
+WARNING: [../src/imagination/vulkan/pvr_physical_device.c:1091] Code 0 : WARNING: powervr is not a conformant Vulkan implementation for BXM-4-64. Pass PVR_I_WANT_A_BROKEN_VULKAN_DRIVER=1 if you know what you're doing. (VK_ERROR_INCOMPATIBLE_DRIVER)
+ERROR: [Loader Message] Code 0 : setup_loader_term_phys_devs:  Failed to detect any valid GPUs in the current config
+ERROR at ./vulkaninfo/./vulkaninfo.h:247:vkEnumeratePhysicalDevices failed with ERROR_INITIALIZATION_FAILED
+no_opt_in_exit=1
+Opt-in, Mesa libraries, no forced Zink
+MESA: warning: Core count fetching is unimplemented. Setting 1 for now.
+WARNING: powervr is not a conformant Vulkan implementation, testing use only.
+EGL=Mesa Project
+GL_RENDERER=zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+GL_VERSION=OpenGL ES 2.0 Mesa 26.1.6-1~bpo13+1
+pixel_checks=PASS frames=30
+no_zink_override_exit=0

@@ -1,0 +1,102 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cubie A7A local build <a7a@localhost>
+Date: Wed, 16 Dec 2026 03:19:13 +0800
+Subject: [PATCH] clk: sunxi-ng: a733: select the CPU-B PLL and poll atomically
+
+The Cubie A7A starts CPU-B on osc26M with a 520 MHz PLL preset.
+Select the PLL before CPUFreq starts. Keep the existing OPP limits.
+The enable callback holds the clock spinlock. Use an atomic lock poll.
+Keep the oscillator if the PLL fails to lock.
+
+---
+diff --git a/drivers/clk/sunxi-ng/ccu-sun60i-a733-cpu.c b/drivers/clk/sunxi-ng/ccu-sun60i-a733-cpu.c
+--- a/drivers/clk/sunxi-ng/ccu-sun60i-a733-cpu.c
++++ b/drivers/clk/sunxi-ng/ccu-sun60i-a733-cpu.c
+@@ -8,6 +8,7 @@
+  */
+ 
+ #include <linux/bitfield.h>
++#include <linux/clk.h>
+ #include <linux/clk-provider.h>
+ #include <linux/io.h>
+ #include <linux/iopoll.h>
+@@ -51,16 +52,25 @@
+ {
+ 	struct ccu_common *common = hw_to_ccu_common(hw);
+ 	unsigned long flags;
+-	u32 reg;
++	u32 reg, val;
++	int ret;
+ 
+ 	spin_lock_irqsave(common->lock, flags);
+ 	reg = readl(common->base + common->reg);
+ 	writel(reg | LPLL_EN, common->base + common->reg);
+ 	spin_unlock_irqrestore(common->lock, flags);
+ 
+-	ccu_helper_wait_for_lock(common, LPLL_LOCK);
+-
+-	return 0;
++	/* CCF runs .enable under its IRQ-safe spinlock. */
++	ret = readl_poll_timeout_atomic(common->base + common->reg, val,
++					(val & LPLL_LOCK) && !(val & LPLL_UPDATE),
++					1, 10000);
++	if (ret) {
++		spin_lock_irqsave(common->lock, flags);
++		writel(reg, common->base + common->reg);
++		spin_unlock_irqrestore(common->lock, flags);
++	}
++
++	return ret;
+ }
+ 
+ static void lpll_disable(struct clk_hw *hw)
+@@ -306,6 +316,35 @@
+ 	.bypass_index	= 5, /* PLL_PERI0 at 600 MHz */
+ };
+ 
++/*
++ * Some firmware leaves CPU-B on the oscillator. CLK_SET_RATE_NO_REPARENT
++ * then keeps DVFS on that input. Keep the firmware multiplier and let
++ * CPUFreq select an OPP after the regulator comes up.
++ */
++static int sun60i_a733_restore_cpu_b(void)
++{
++	struct clk *cpu = cpu_b_clk.common.hw.clk;
++	struct clk *pll = pll_cpu_b_clk.common.hw.clk;
++	unsigned long rate = clk_get_rate(pll);
++	int ret;
++
++	if (clk_get_rate(cpu) != 26000000 || clk_is_match(clk_get_parent(cpu), pll))
++		return 0;
++
++	/* All A733 bins support 1014 MHz at the minimum cluster voltage. */
++	if (rate < 416000000 || rate > 1014000000)
++		return -ERANGE;
++
++	ret = clk_prepare_enable(pll);
++	if (ret)
++		return ret;
++
++	ret = clk_set_parent(cpu, pll);
++	clk_disable_unprepare(pll);
++
++	return ret;
++}
++
+ static int sun60i_a733_cpu_ccu_probe(struct platform_device *pdev)
+ {
+ 	void __iomem *reg;
+@@ -318,6 +357,13 @@
+ 	ret = devm_sunxi_ccu_probe(&pdev->dev, reg, &sun60i_a733_cpu_ccu_desc);
+ 	if (ret)
+ 		return ret;
++
++	ret = sun60i_a733_restore_cpu_b();
++	if (ret)
++		dev_warn(&pdev->dev, "CPU-B PLL selection failed: %d\n", ret);
++	else
++		dev_info(&pdev->dev, "CPU-B clock: %lu Hz\n",
++			 clk_get_rate(cpu_b_clk.common.hw.clk));
+ 
+ 	ccu_mux_notifier_register(pll_cpu_l_clk.common.hw.clk,
+ 				  &sun60i_a733_cpu_l_nb);

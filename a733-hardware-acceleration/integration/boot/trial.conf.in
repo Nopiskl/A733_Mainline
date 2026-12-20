@@ -1,0 +1,9 @@
+default gpu
+prompt 0
+timeout 1
+label gpu
+    menu label A7A 7.3.8 GPU trial
+    linux /boot/a733-7.3.8-a733-gpu1/Image
+    initrd /boot/a733-7.3.8-a733-gpu1/initrd
+    fdt /boot/a733-7.3.8-a733-gpu1/sun60i-a733-cubie-a7a.dtb
+    append root=UUID=@ROOT_UUID@ rootfstype=ext4 rootwait rw console=tty1 console=ttyS0,115200n8 earlycon=uart8250,mmio32,0x02500000 clk_ignore_unused swiotlb=65536 loglevel=6 panic=15 coherent_pool=2M irqchip.gicv3_pseudo_nmi=0 systemd.unit=multi-user.target a733_trial=1

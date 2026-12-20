@@ -1,0 +1,7 @@
+interface: 'wl_shm',                                     version:  1, name:  9
+		name: 'HDMI-A-1'
+		logical_width: 1670, logical_height: 939
+interface: 'zwp_linux_dmabuf_v1',                        version:  4, name: 52
+interface: 'wl_output',                                  version:  4, name: 58
+	name: HDMI-A-1
+		width: 1920 px, height: 1080 px, refresh: 60.000 Hz,

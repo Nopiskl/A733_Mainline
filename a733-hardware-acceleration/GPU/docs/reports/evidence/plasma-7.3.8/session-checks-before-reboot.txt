@@ -1,0 +1,41 @@
+Selected checks over SSH, 2026-12-15 UTC. Session 12 via SDDM, temporary autologin.
+11:21:53
+Name=radxa
+Desktop=KDE
+Type=wayland
+Active=yes
+State=active
+LockedHint=no
+plasma-kded6.service active running
+plasma-ksmserver.service active running
+plasma-kwin_wayland.service active running
+plasma-plasmashell.service active running
+plasma-powerdevil.service active running
+Name: HDMI-A-1
+Geometry: 0,0,1670x939
+Refresh Rate: 60000
+Compositing Type: OpenGL
+OpenGL renderer string: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+OpenGL version string: 2.1 Mesa 26.1.6-1~bpo13+1
+OpenGL platform interface: EGL
+screens=1 panels=1 desktops=1
+
+11:22:49, GLX and EGL in the graphical user manager environment
+direct rendering: Yes
+    Accelerated: yes
+OpenGL renderer string: zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+EGL=Mesa Project
+GL_RENDERER=zink Vulkan 1.2(PowerVR B-Series BXM-4-64 MC1 (IMAGINATION_OPEN_SOURCE_MESA))
+GL_VERSION=OpenGL ES 2.0 Mesa 26.1.6-1~bpo13+1
+pixel_checks=PASS frames=30
+test_exit=0
+
+11:24:44, after removing picom and clearing its failed autostart unit
+plasma-kwin_wayland.service ActiveState=active NRestarts=0
+plasma-plasmashell.service ActiveState=active NRestarts=0
+plasma-workspace-wayland.target active
+User unit failures: 0
+
+11:25:26, after normal desktop logout
+seat0 sddm greeter tty1
+Desktop menu verified, reboot requested

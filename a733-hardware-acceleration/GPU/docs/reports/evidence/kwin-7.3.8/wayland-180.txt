@@ -1,0 +1,6 @@
+2026-12-15T11:11:22Z
+MESA: warning: Core count fetching is unimplemented. Setting 1 for now.
+WARNING: powervr is not a conformant Vulkan implementation, testing use only.
+Selected GPU 0: PowerVR B-Series BXM-4-64 MC1, type: IntegratedGpu
+vkcube_wayland frames_requested=180 exit=0
+2026-12-15T11:11:26Z

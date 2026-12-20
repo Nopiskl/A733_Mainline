@@ -1,0 +1,15 @@
+--prefix=/opt/a733/mesa-26.1.7
+--libdir=lib
+--buildtype=release
+-Dplatforms=x11,wayland
+-Dgallium-drivers=zink,etnaviv,softpipe
+-Dvulkan-drivers=imagination
+-Dvulkan-manifest-per-architecture=false
+-Dimagination-srv=false
+-Degl=enabled
+-Dgbm=enabled
+-Dgles2=enabled
+-Dglx=dri
+-Dglvnd=enabled
+-Dteflon=true
+-Dbuild-tests=false

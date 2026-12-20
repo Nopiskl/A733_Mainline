@@ -1,0 +1,14 @@
+[Unit]
+Description=Keep the first A7A user session off Cortex-A76 cores stuck at 26 MHz
+After=systemd-modules-load.service
+Before=systemd-user-sessions.service display-manager.service
+ConditionPathExists=/sys/devices/system/cpu/cpufreq/policy6/cpuinfo_cur_freq
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/grep -qx 26000 /sys/devices/system/cpu/cpufreq/policy6/cpuinfo_cur_freq
+ExecStart=/usr/bin/systemctl set-property --runtime user-1000.slice AllowedCPUs=0-5
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
