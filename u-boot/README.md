@@ -1,6 +1,6 @@
 # Booting the Radxa Cubie A7A with U-Boot
 
-[简体中文](README.zh-CN.md) · [A733 Mainline](../README.md) · [Radxa package](u-boot-dlan17)
+[简体中文](README.zh-CN.md) · [A733 Mainline](../README.md) · [Build rules](Makefile)
 
 On a working Radxa Debian R9 card, keep the installed bootloader when testing a Linux kernel. For a new Armbian Edge card, let Armbian build and install its own SPL and U-Boot. The two builds use different SD offsets even though both produce a file called `u-boot-sunxi-with-spl.bin`.
 
@@ -16,26 +16,32 @@ LBAs in this table use 512-byte sectors. The offsets apply to the named SD layou
 
 ### Source and build
 
-This repository pins the [Radxa packaging project](https://github.com/radxa-pkg/u-boot-dlan17/tree/523f571ebb1d1891f74eb59385e257a0fb1ca6d2) as a Git submodule. Its [nested submodules](https://github.com/radxa-pkg/u-boot-dlan17/blob/523f571ebb1d1891f74eb59385e257a0fb1ca6d2/.gitmodules) supply the actual U-Boot source, TF-A, ARISC, DRAM support and packing tools. From the A733_Mainline root, initialize the recorded commits.
+This directory contains the [Makefile](Makefile), [board build rules](.github/local/Makefile.local), [Debian packaging](debian/), [A733 firmware](awbin/a733/) and [installer](setup/u-boot_setup-allwinner.sh) from [radxa-pkg/u-boot-dlan17 2026.04-6](https://github.com/radxa-pkg/u-boot-dlan17/tree/523f571ebb1d1891f74eb59385e257a0fb1ca6d2). Edit these files directly in `u-boot/`.
+
+The repository pins [five submodules](../.gitmodules). [src](src) contains Radxa’s U-Boot source. [allwinner-arisc](allwinner-arisc) builds the SCP firmware with [allwinner-dramlib](allwinner-dramlib). The package also includes [TF-A](atf) and [Allwinner packing tools](tools). The A733 target uses the prebuilt `awbin/a733/bl31.bin`.
+
+From the `A733_Mainline` root, initialize the dependencies and check the U-Boot revision.
 
 ```bash
-git submodule update --init --recursive -- u-boot/u-boot-dlan17
-git submodule status --recursive -- u-boot/u-boot-dlan17
-git -C u-boot/u-boot-dlan17/src rev-parse HEAD
+git submodule update --init --recursive -- u-boot
+git submodule status --recursive -- u-boot
+git -C u-boot/src rev-parse HEAD
 ```
 
-The source commit is `7358ae9f6c7209ad70ccfe121b6f608b0d1960fa`. The package commit is `523f571ebb1d1891f74eb59385e257a0fb1ca6d2`. Use the package's [development container](https://github.com/radxa-pkg/u-boot-dlan17/blob/523f571ebb1d1891f74eb59385e257a0fb1ca6d2/.devcontainer/devcontainer.json) for the dependencies and SCP toolchain. Run the following in the package root.
+The expected commit is `7358ae9f6c7209ad70ccfe121b6f608b0d1960fa`, matching the `g7358ae9f6c72` suffix in the [R9 boot log](../a733-hardware-acceleration/integration/sources.lock).
+
+Open `A733_Mainline/u-boot/` as the workspace for the [development container](.devcontainer/devcontainer.json). Once the cross compiler and SCP toolchain are ready, run these commands in `u-boot/`.
 
 ```bash
 make deb
 ls -l out/radxa-cubie-a7s/{setup.sh,u-boot-sunxi-with-spl.bin}
 ```
 
-To build just the unified A733 boot files in that environment, use `make radxa-cubie-a7s`. The [Debian package link](https://github.com/radxa-pkg/u-boot-dlan17/blob/523f571ebb1d1891f74eb59385e257a0fb1ca6d2/debian/u-boot-dlan17.links) exposes the A7S output under `/usr/lib/u-boot/radxa-a733`.
+To build just the unified A733 boot files in that environment, use `make radxa-cubie-a7s`. The [Debian package link](debian/u-boot-dlan17.links) exposes the A7S output under `/usr/lib/u-boot/radxa-a733`.
 
 ### Why an A7A uses the A7S target
 
-[Makefile.local](https://github.com/radxa-pkg/u-boot-dlan17/blob/523f571ebb1d1891f74eb59385e257a0fb1ca6d2/.github/local/Makefile.local#L69-L81) selects [radxa-cubie-a7s_defconfig](https://github.com/radxa/u-boot/blob/7358ae9f6c7209ad70ccfe121b6f608b0d1960fa/configs/radxa-cubie-a7s_defconfig), which enables `CONFIG_RADXA_UNIFIED_IMAGE`. The package uses `awbin/a733/ddr.bin` for early DRAM setup and `awbin/a733/bl31.bin` for EL3 firmware. It builds `scp.bin` from ARISC for `sun60iw2p1`. The presence of a TF-A submodule alone does not tell you which BL31 is packaged.
+[Makefile.local](.github/local/Makefile.local) selects [radxa-cubie-a7s_defconfig](https://github.com/radxa/u-boot/blob/7358ae9f6c7209ad70ccfe121b6f608b0d1960fa/configs/radxa-cubie-a7s_defconfig), which enables `CONFIG_RADXA_UNIFIED_IMAGE`. The package uses `awbin/a733/ddr.bin` for early DRAM setup and `awbin/a733/bl31.bin` for EL3 firmware. It builds `scp.bin` from ARISC for `sun60iw2p1`.
 
 ```text
 A733 Boot ROM → SPL + DRAM setup → FIT (BL31, U-Boot, firmware, control DT)
@@ -53,7 +59,7 @@ A733 Boot ROM → SPL + DRAM setup → FIT (BL31, U-Boot, firmware, control DT)
 
 1. For a kernel trial on R9, keep the existing boot sectors. Put the kernel, initrd and A7A DTB in a separate directory. Install matching modules under `/lib/modules/<release>` and use the root filesystem UUID.
 2. The [R9 trial](../a733-hardware-acceleration/integration/docs/README.md) used a FAT marker on partition 1. [a7a-once.cmd](../a733-hardware-acceleration/integration/boot/a7a-once.cmd) removed that marker before calling `sysboot` on partition 3. The next boot could return to the stock menu. The [trial configuration](../a733-hardware-acceleration/integration/boot/trial.conf.in) contains version-specific paths and a UUID placeholder.
-3. To change U-Boot itself, start with a copy of an R9 SD image. Read the [installer's update_bootloader()](https://github.com/radxa-pkg/u-boot-dlan17/blob/523f571ebb1d1891f74eb59385e257a0fb1ca6d2/setup/u-boot_setup-allwinner.sh) branch for the combined SPL file. The 128 KiB offset applies to SD. UFS and SPI have separate handling. Keep a known-good card for recovery.
+3. To change U-Boot itself, start with a copy of an R9 SD image. Read the [installer's update_bootloader()](setup/u-boot_setup-allwinner.sh) branch for the combined SPL file. The 128 KiB offset applies to SD. UFS and SPI have separate handling. Keep a known-good card for recovery.
 4. At the U-Boot prompt, run `version`, `printenv fdtfile` and `mmc list`. Look for `Override default fdtfile to allwinner/sun60i-a733-cubie-a7a.dtb`. If board detection fails, check the GPIO and ADC before relying on the default DT.
 
 ## Armbian Edge

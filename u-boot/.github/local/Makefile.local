@@ -1,0 +1,81 @@
+UBOOT_PRODUCTS := radxa-cubie-a5e radxa-cubie-a7s
+
+CUSTOM_DEBUILD_ENV := DEB_BUILD_OPTIONS='parallel=1' DEB_CFLAGS_MAINT_SET= DEB_LDFLAGS_MAINT_SET= DEB_OBJCFLAGS_MAINT_SET=
+
+devcontainer_setup: install_toolchain
+
+.PHONY: install_toolchain
+install_toolchain: allwinner-arisc/ar100s/tools/riscv64-elf-x86_64-20201104.tar.gz
+
+%.tar.gz %.tar.xz:
+	mkdir -p $(shell dirname $@)
+	wget -O $@ "https://github.com/radxa/allwinner-toolchain/releases/download/aiot-linux-v1.4.6/$(shell basename $@)"
+
+#
+# Common supporting targets
+#
+
+clean: clean_atf
+
+.PHONY: clean_atf
+clean_atf:
+	$(MAKE) -j$(shell nproc) -C atf clean
+
+#
+# OpenSource BL31
+#
+
+atf/build/%/debug/bl31.bin:
+	$(MAKE) -j$(shell nproc) -C atf CROSS_COMPILE=$(CROSS_COMPILE) PLAT=$* DEBUG=1
+
+src/boot_package-%.fex: awbin/%/boot_package.cfg
+	cat awbin/$*/header-info.bin src/u-boot-sunxi-with-spl.bin > src/u-boot-sunxi-with-spl-with-head.bin
+	cd src/ && ../tools/pack/pctools/linux/openssl/dragonsecboot -pack ../awbin/$*/boot_package.cfg
+	mv src/boot_package.fex $@
+
+#
+# SCP
+#
+
+SCP_PLATFORM_a733 = sun60iw2p1
+SCP_PLATFORM_a527 = sun55iw3p1
+
+%/scp.bin:
+	$(MAKE) -j$(shell nproc) -C allwinner-arisc \
+		LICHEE_ARISC_DEFDIR=ar100s \
+		LICHEE_ARISC_DEFCONFIG=$(SCP_PLATFORM_$(notdir $*))_defconfig \
+		LICHEE_DRAMLIB_PATH=$(realpath allwinner-dramlib) \
+		CFG_CHIP_PLATFORM=$(SCP_PLATFORM_$(notdir $*))
+	mv allwinner-arisc/ar100s/scp.bin $@
+
+#
+# Device build targets
+#
+
+.PHONY: radxa-cubie-a5e_defconfig
+radxa-cubie-a5e_defconfig: clean_config
+	$(UMAKE) radxa-cubie-a5e_defconfig
+
+.PHONY: radxa-cubie-a5e_build
+radxa-cubie-a5e_build: radxa-cubie-a5e_defconfig atf/build/sun55i_a523/debug/bl31.bin
+	$(UMAKE) BL31=../atf/build/sun55i_a523/debug/bl31.bin
+
+.PHONY: radxa-cubie-a5e
+radxa-cubie-a5e: radxa-cubie-a5e_build
+	mkdir -p out/$@
+	cp src/u-boot-sunxi-with-spl.bin out/$@/
+	cp setup/u-boot_setup-allwinner.sh out/$@/setup.sh
+
+.PHONY: radxa-cubie-a7s_defconfig
+radxa-cubie-a7s_defconfig: clean_config
+	$(UMAKE) radxa-cubie-a7s_defconfig
+
+.PHONY: radxa-cubie-a7s_build
+radxa-cubie-a7s_build: radxa-cubie-a7s_defconfig awbin/a733/scp.bin
+	$(UMAKE) SCP=../awbin/a733/scp.bin BL31=../awbin/a733/bl31.bin SUNXI_LIBDRAM=../awbin/a733/ddr.bin
+
+.PHONY: radxa-cubie-a7s
+radxa-cubie-a7s: radxa-cubie-a7s_build
+	mkdir -p out/$@
+	cp src/u-boot-sunxi-with-spl.bin out/$@/
+	cp setup/u-boot_setup-allwinner.sh out/$@/setup.sh

@@ -1,6 +1,6 @@
 # Radxa Cubie A7A 的 U-Boot 架构与部署
 
-[English](README.md) · [项目首页](../README.zh-CN.md) · [Radxa 打包工程](u-boot-dlan17)
+[English](README.md) · [项目首页](../README.zh-CN.md) · [构建规则](Makefile)
 
 已有 Radxa Debian R9 系统，只想试用新内核时，可以沿用卡上现有的引导程序。制作全新的 Armbian Edge 系统时，交给 Armbian 构建 SPL 和 U-Boot。两条路径都生成 `u-boot-sunxi-with-spl.bin`，但在 SD 卡上的写入位置不同。
 
@@ -14,30 +14,34 @@
 
 ## Radxa R9
 
-### 从打包工程找到真正的 U-Boot 源码
+### 源码布局与构建
 
-本仓库用 Git 子模块固定了 [Radxa 的 u-boot-dlan17 打包工程](https://github.com/radxa-pkg/u-boot-dlan17/tree/523f571ebb1d1891f74eb59385e257a0fb1ca6d2)。它的[下级子模块](https://github.com/radxa-pkg/u-boot-dlan17/blob/523f571ebb1d1891f74eb59385e257a0fb1ca6d2/.gitmodules)分别提供 U-Boot 源码、TF-A、ARISC、DRAM 支持和打包工具。在 A733_Mainline 根目录执行以下命令，按记录的版本取回源码。
+本目录直接收录了 [radxa-pkg/u-boot-dlan17 2026.04-6](https://github.com/radxa-pkg/u-boot-dlan17/tree/523f571ebb1d1891f74eb59385e257a0fb1ca6d2) 的 [Makefile](Makefile)、[板级构建规则](.github/local/Makefile.local)、[Debian 打包配置](debian/)、[A733 固件](awbin/a733/)和[安装脚本](setup/u-boot_setup-allwinner.sh)。这些文件都可以直接在 `u-boot/` 下修改。
+
+仓库通过[五个子模块](../.gitmodules)固定依赖版本。[src](src) 是 Radxa 的 U-Boot 源码。[allwinner-arisc](allwinner-arisc) 在编译 SCP 固件时使用 [allwinner-dramlib](allwinner-dramlib)。打包工程还引入了 [TF-A](atf) 和[全志打包工具](tools)。A733 目标使用预置的 `awbin/a733/bl31.bin`。
+
+在 `A733_Mainline` 根目录执行以下命令，初始化依赖并核对 U-Boot 源码版本。
 
 ```bash
-git submodule update --init --recursive -- u-boot/u-boot-dlan17
-git submodule status --recursive -- u-boot/u-boot-dlan17
-git -C u-boot/u-boot-dlan17/src rev-parse HEAD
+git submodule update --init --recursive -- u-boot
+git submodule status --recursive -- u-boot
+git -C u-boot/src rev-parse HEAD
 ```
 
-打包工程对应 `523f571ebb1d1891f74eb59385e257a0fb1ca6d2`，其中 `src` 对应 `7358ae9f6c7209ad70ccfe121b6f608b0d1960fa`。这就解释了为什么 [R9 启动记录](../a733-hardware-acceleration/integration/sources.lock)中的版本串以 `g7358ae9f6c72` 结尾。
+`src` 应当指向 `7358ae9f6c7209ad70ccfe121b6f608b0d1960fa`，与 [R9 启动记录](../a733-hardware-acceleration/integration/sources.lock)中版本串的 `g7358ae9f6c72` 后缀一致。
 
-按上游的[开发容器配置](https://github.com/radxa-pkg/u-boot-dlan17/blob/523f571ebb1d1891f74eb59385e257a0fb1ca6d2/.devcontainer/devcontainer.json)准备交叉编译器和 SCP 工具链。进入打包工程根目录执行以下命令。
+将 `A733_Mainline/u-boot/` 作为工作区打开，按[开发容器配置](.devcontainer/devcontainer.json)准备交叉编译器和 SCP 工具链。在容器的 `u-boot/` 目录中执行以下命令。
 
 ```bash
 make deb
 ls -l out/radxa-cubie-a7s/{setup.sh,u-boot-sunxi-with-spl.bin}
 ```
 
-只需要 A733 统一启动文件时，在同一环境执行 `make radxa-cubie-a7s` 即可。[Debian 软件包链接规则](https://github.com/radxa-pkg/u-boot-dlan17/blob/523f571ebb1d1891f74eb59385e257a0fb1ca6d2/debian/u-boot-dlan17.links)让 `/usr/lib/u-boot/radxa-a733` 指向 A7S 产物目录。
+只需要 A733 统一启动文件时，在同一环境执行 `make radxa-cubie-a7s` 即可。[Debian 软件包链接规则](debian/u-boot-dlan17.links)让 `/usr/lib/u-boot/radxa-a733` 指向 A7S 产物目录。
 
 ### 为什么 A7A 构建目标叫 A7S
 
-[Makefile.local](https://github.com/radxa-pkg/u-boot-dlan17/blob/523f571ebb1d1891f74eb59385e257a0fb1ca6d2/.github/local/Makefile.local#L69-L81) 选用的 [radxa-cubie-a7s_defconfig](https://github.com/radxa/u-boot/blob/7358ae9f6c7209ad70ccfe121b6f608b0d1960fa/configs/radxa-cubie-a7s_defconfig) 开启了 `CONFIG_RADXA_UNIFIED_IMAGE`。同一份镜像启动后读取硬件标识，再决定用哪块板的配置。虽然 `src/configs` 中也能找到独立的 A7A 配置，当前 Debian 打包规则选择的是统一镜像。
+[Makefile.local](.github/local/Makefile.local) 选用的 [radxa-cubie-a7s_defconfig](https://github.com/radxa/u-boot/blob/7358ae9f6c7209ad70ccfe121b6f608b0d1960fa/configs/radxa-cubie-a7s_defconfig) 开启了 `CONFIG_RADXA_UNIFIED_IMAGE`。同一份镜像启动后读取硬件标识，再决定用哪块板的配置。虽然 `src/configs` 中也能找到独立的 A7A 配置，当前 Debian 打包规则选择的是统一镜像。
 
 ```text
 A733 Boot ROM
@@ -53,7 +57,7 @@ A733 Boot ROM
                         └─ 设置 fdtfile → 启动菜单 → Linux
 ```
 
-打包规则将 `awbin/a733/ddr.bin` 作为早期 DRAM 初始化输入，将 `awbin/a733/bl31.bin` 传给 U-Boot。`scp.bin` 由 ARISC 工程按 `sun60iw2p1` 配置生成。仓库虽然带有 TF-A 子模块，这个 A733 构建目标实际使用的是预置 BL31。
+打包规则将 `awbin/a733/ddr.bin` 作为早期 DRAM 初始化输入，将 `awbin/a733/bl31.bin` 传给 U-Boot。`scp.bin` 由 ARISC 工程按 `sun60iw2p1` 配置生成。
 
 [board_late_init()](https://github.com/radxa/u-boot/blob/7358ae9f6c7209ad70ccfe121b6f608b0d1960fa/board/sunxi/board.c#L886-L905) 调用 [radxa_set_board_type()](https://github.com/radxa/u-boot/blob/7358ae9f6c7209ad70ccfe121b6f608b0d1960fa/board/sunxi/cubie_board.c)。匹配 A7A 需要同时满足 `allwinner,sun60i-a733`、PK24 高电平和 [GPADC 通道 2](https://github.com/radxa/u-boot/blob/7358ae9f6c7209ad70ccfe121b6f608b0d1960fa/board/sunxi/cubie_board.h) 读数在 1519–1619 mV 之间。匹配后有两组动作。
 
@@ -64,7 +68,7 @@ A733 Boot ROM
 
 1. **只换内核**　保留 SD 卡启动区。把配套的 Image、initrd 和 A7A DTB 放入独立目录，安装对应的 `/lib/modules/<release>`，用根分区 UUID 指定根文件系统。
 2. **保留回退路径**　[原 R9 试启动](../a733-hardware-acceleration/integration/docs/README.zh-CN.md)在第 1 个 FAT 分区创建一次性标记。[a7a-once.cmd](../a733-hardware-acceleration/integration/boot/a7a-once.cmd) 先删除标记并确认，再用 `sysboot` 加载第 3 分区的试启动菜单。下一次开机可回到原菜单。[配置模板](../a733-hardware-acceleration/integration/boot/trial.conf.in)包含特定版本路径和 UUID 占位符，移植前应核对。
-3. **更换引导程序**　优先在 R9 SD 镜像副本上操作，保留原卡用于恢复。核对[安装脚本的 update_bootloader()](https://github.com/radxa-pkg/u-boot-dlan17/blob/523f571ebb1d1891f74eb59385e257a0fb1ca6d2/setup/u-boot_setup-allwinner.sh) 中合并 SPL 文件对应的分支。SD 卡偏移为 128 KiB，UFS 和 SPI 另有处理。
+3. **更换引导程序**　优先在 R9 SD 镜像副本上操作，保留原卡用于恢复。核对[安装脚本的 update_bootloader()](setup/u-boot_setup-allwinner.sh) 中合并 SPL 文件对应的分支。SD 卡偏移为 128 KiB，UFS 和 SPI 另有处理。
 4. **启动检查**　在 U-Boot 命令行执行 `version`、`printenv fdtfile` 和 `mmc list`。日志中应出现 `Override default fdtfile to allwinner/sun60i-a733-cubie-a7a.dtb`。如果板号识别失败，优先检查 GPIO 和 ADC 读数。
 
 ## Armbian Edge

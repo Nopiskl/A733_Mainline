@@ -1,3 +1,20 @@
-[submodule "u-boot/u-boot-dlan17"]
-	path = u-boot/u-boot-dlan17
-	url = https://github.com/radxa-pkg/u-boot-dlan17.git
+[submodule "u-boot/src"]
+	path = u-boot/src
+	url = https://github.com/radxa/u-boot.git
+	branch = u-boot-dlan17
+[submodule "u-boot/tools"]
+	path = u-boot/tools
+	url = https://gitlab.com/tina5.0_aiot/lichee/tools.git
+	branch = product-aiot-stable
+[submodule "u-boot/atf"]
+	path = u-boot/atf
+	url = https://github.com/dlan17/trusted-firmware-a.git
+	branch = A733
+[submodule "u-boot/allwinner-arisc"]
+	path = u-boot/allwinner-arisc
+	url = https://github.com/radxa/allwinner-arisc.git
+	branch = main
+[submodule "u-boot/allwinner-dramlib"]
+	path = u-boot/allwinner-dramlib
+	url = https://github.com/radxa/allwinner-dramlib.git
+	branch = main

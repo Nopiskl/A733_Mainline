@@ -1,0 +1,112 @@
+u-boot-dlan17 (2026.04-6) unstable; urgency=medium
+
+  [ github-actions[bot] ]
+  * chore: update submodules
+
+ -- "Radxa Computer (Shenzhen) Co., Ltd." <dev@radxa.com>  Mon, 30 Nov 2026 03:58:19 +0000
+
+u-boot-dlan17 (2026.04-5) unstable; urgency=medium
+
+  [ github-actions[bot] ]
+  * chore: update submodules
+
+ -- "Radxa Computer (Shenzhen) Co., Ltd." <dev@radxa.com>  Thu, 19 Nov 2026 08:00:09 +0000
+
+u-boot-dlan17 (2026.04-4) unstable; urgency=medium
+
+  [ Feng Zhang ]
+  * u-boot: patches: add A733-B voltage auto-configuration
+  * u-boot: migrate quilt patches into source
+
+  [ github-actions[bot] ]
+  * chore: update submodules
+
+ -- "Radxa Computer (Shenzhen) Co., Ltd." <dev@radxa.com>  Tue, 03 Nov 2026 04:08:53 +0000
+
+u-boot-dlan17 (2026.04-3) unstable; urgency=medium
+
+  [ Feng Zhang ]
+  * patches: add Cubie A7S SPI/UFS/PCIe/NVMe support
+  * feat(setup): support the new Allwinner boot chain
+  * src: update to latest commit on allwinner/A733/boot
+  * build: rewrite Makefile for new boot chain
+  * u-boot: patches: drop 0017-sramc-mode patch for new boot chain
+  * awbin/a733: add ddr.bin for new boot chain
+  * awbin/a733: remove unused prebuilt bins for new boot chain
+  * u-boot: patches: adjust SPL memory layout for new boot chain
+  * u-boot: patches: add A733 SPI NOR and UFS SPL boot support
+
+  [ github-actions[bot] ]
+  * chore: update submodules
+
+ -- "Radxa Computer Co., Ltd" <dev@radxa.com>  Tue, 04 Aug 2026 03:10:40 +0000
+
+u-boot-dlan17 (2026.04-2) unstable; urgency=medium
+
+  [ Feng Zhang ]
+  * awbin: a733: add prebuilt BL31 and SCP firmware
+  * build: use prebuilt BL31/SCP for Cubie-A7S
+  * patches: add A733 memory layout and ARISC support
+  * feat(awbin): update boot0 to v0.6034
+  * patches: add net MAC fallback and EHCI/pinctrl fixes
+  * fix: use chipid[3] for unique MAC
+  * patches: remove preboot-based ARISC startup
+  * patches: add ARISC dtb-aware boot in extlinux flow
+  * chore: add submodules for build arisc
+  * build: build scp/arisc from source
+
+ -- "Radxa Computer Co., Ltd" <dev@radxa.com>  Thu, 11 Jun 2026 09:20:14 +0000
+
+u-boot-dlan17 (2026.04-1) unstable; urgency=medium
+
+  [ Feng Zhang ]
+  * fix: set SRAM controller mode for NPU power configuration
+
+  [ ZHANG Yuntian ]
+  * feat: update to 2026.04
+
+ -- "Radxa Computer Co., Ltd" <dev@radxa.com>  Sat, 09 May 2026 10:09:39 +0000
+
+u-boot-dlan17 (2026.01-1) unstable; urgency=medium
+
+  [ "Radxa Computer Co., Ltd" ]
+  [ dependabot[bot] ]
+  * build(deps): bump actions/download-artifact from 4 to 5
+  * build(deps): bump actions/checkout from 4 to 5
+  * build(deps): bump actions/upload-pages-artifact from 3 to 4
+  * build(deps): bump actions/download-artifact from 5 to 6
+  * build(deps): bump actions/checkout from 5 to 6
+  * build(deps): bump actions/upload-artifact from 4 to 6
+  * build(deps): bump docker/setup-qemu-action from 3 to 4
+  * build(deps): bump actions/upload-artifact from 6 to 7
+  * build(deps): bump actions/download-artifact from 7 to 8
+
+  [ Jiali Chen ]
+  * feat: submodule: update and add tools
+  * build: add some vendor u-boot blobs
+  * feat: add build support
+  * feat: add patches for build radxa-cubie-a7s
+  * feat: add radxa-a733 and radxa-cubie-a7s packages
+  * feat: setup.sh: add support for vendor packaged blobs
+  * fix: add some patches
+
+  [ Feng Zhang ]
+  * feat: read MAC address from Radxa EEPROM
+  * feat: Add Radxa A733 unified image support
+  * feat: Initialize the hardware ID detection pin to input mode
+  * fix: Fix mac addr read error and board ID power default
+
+  [ feng ]
+  * Update debian/patches/series
+
+  [ ZHANG Yuntian ]
+  * fix: restore atf submodule
+  * chore: add pkg.conf.template
+
+ -- "Radxa Computer Co., Ltd" <dev@radxa.com>  Thu, 19 Mar 2026 11:47:50 +0000
+
+u-boot-apritzel (2025.04-1) UNRELEASED; urgency=medium
+
+  * Add initial Debian packaging support
+
+ -- "Radxa Computer Co., Ltd" <dev@radxa.com>  Thu, 01 Jan 1970 08:00:00 +0800

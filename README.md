@@ -24,10 +24,10 @@ For a first build, use [the default overlay](armbian-build-patch/README.md#prepa
 
 ## Radxa R9 and UEFI
 
-To inspect the Radxa package and its pinned dependencies, run the following from the repository root. Armbian Edge fetches its own U-Boot.
+The [Radxa packaging files](u-boot/Makefile) live in `u-boot/`. To fetch the five dependencies, run the following from the repository root. Armbian Edge fetches its own U-Boot.
 
 ```bash
-git submodule update --init --recursive -- u-boot/u-boot-dlan17
+git submodule update --init --recursive -- u-boot
 ```
 
 The [R9 boot records](a733-hardware-acceleration/integration/docs/README.md) use a separate Linux 7.3.8 series. Its `0235` reserves memory for BL31. The Edge patch with the same number fixes the Cortex-A76 clock. The [UEFI image guide](EDK2/tools/firmware/README.md) describes a third boot layout.

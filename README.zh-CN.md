@@ -24,10 +24,10 @@ git -C ../armbian-build checkout 3f4972ab998a51c0fb169a6ca4d350bc26c6555f
 
 ## Radxa R9 与 UEFI
 
-要查看 Radxa 的打包工程和配套源码，在仓库根目录初始化子模块。Armbian Edge 会自行获取其使用的 U-Boot。
+`u-boot/` 目录直接包含 [Radxa 打包文件](u-boot/Makefile)。在仓库根目录执行以下命令即可获取五个依赖。Armbian Edge 会自行获取其使用的 U-Boot。
 
 ```bash
-git submodule update --init --recursive -- u-boot/u-boot-dlan17
+git submodule update --init --recursive -- u-boot
 ```
 
 [R9 启动记录](a733-hardware-acceleration/integration/docs/README.zh-CN.md)使用独立的 Linux 7.3.8 系列。它的 `0235` 为 BL31 预留内存，Edge 同号补丁则修复大核时钟。[UEFI 镜像制作指南](EDK2/tools/firmware/README.md#中文说明)介绍了第三种启动布局。
