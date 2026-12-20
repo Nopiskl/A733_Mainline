@@ -21,15 +21,3 @@ git -C ../armbian-build checkout 3f4972ab998a51c0fb169a6ca4d350bc26c6555f
 ```
 
 For a first build, use [the default overlay](armbian-build-patch/README.md#prepare-a-separate-directory) with Linux 7.3.9 and Debian Trixie. The optional `--with-accelerators` overlay contains a snapshot of kernel patches `0236–0240` and their configuration. [The acceleration guide](a733-hardware-acceleration/README.md) can regenerate those inputs from the individual modules. Choose one method for a build.
-
-## Radxa R9 and UEFI
-
-The [Radxa packaging files](u-boot/Makefile) live in `u-boot/`. To fetch the five dependencies, run the following from the repository root. Armbian Edge fetches its own U-Boot.
-
-```bash
-git submodule update --init --recursive -- u-boot
-```
-
-The [R9 boot records](a733-hardware-acceleration/integration/docs/README.md) use a separate Linux 7.3.8 series. Its `0235` reserves memory for BL31. The Edge patch with the same number fixes the Cortex-A76 clock. The [UEFI image guide](EDK2/tools/firmware/README.md) describes a third boot layout.
-
-Each component retains its source notices, upstream references and attribution. The [U-Boot guide](u-boot/README.md#acknowledgements) and [EDK2 guide](EDK2/README.md) credit the original firmware projects.
