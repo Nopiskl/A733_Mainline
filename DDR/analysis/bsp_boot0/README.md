@@ -235,7 +235,7 @@ init_DRAM(0, buf)                                      SD 0x2bdc
 
 ## 9. 复核入口
 
-先按[复现指南](../../docs/08-replay.md)准备工具，在 `DDR/` 运行以下命令。寄存器名取自[历史注释](../../references/observed.csv)，脚本重新计算地址、次数、写值和调用者。
+先按[复现指南](../../docs/archive/08-replay.md)准备工具，在 `DDR/` 运行以下命令。寄存器名取自[历史注释](../../references/observed.csv)，脚本重新计算地址、次数、写值和调用者。
 
 ```powershell
 python -B docs/tools/fetch.py history

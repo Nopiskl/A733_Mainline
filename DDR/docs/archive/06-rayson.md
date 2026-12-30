@@ -1,10 +1,10 @@
-[入口](README.md) · [MR 与 TPR](05-mr-tpr.md) · [下一章 社区实现](07-uboot.md)
+[入口](../README.md) · [MR 与 TPR](05-mr-tpr.md) · [下一章 社区实现](07-uboot.md)
 
 # 06 Rayson RS1G32LO5D2FDB-31BT 物料评审与下一步
 
 **判断**　容量、通道和几何可以构造出与 V0.601 相容的输入，已有单频离线候选。最先需要解决的是协议兼容、封装引脚和板级供电。当前没有实板成功记录，不具备量产验收依据。
 
-[手册 Rev.1.1，共 18 页](https://szrayson.com/static/upload/file/20240719/1721368816772915.pdf) · [带注释候选](../work/RS1G32LO5D2FDB-31BT.fex) · [简洁候选](../work/RS1G32LO5D2FDB-31BT-no-comments.fex) · [实测记录模板](experiment-template.md)
+[手册 Rev.1.1，共 18 页](https://szrayson.com/static/upload/file/20240719/1721368816772915.pdf) · [带注释候选](../../work/RS1G32LO5D2FDB-31BT.fex) · [简洁候选](../../work/RS1G32LO5D2FDB-31BT-no-comments.fex) · [实测记录模板](experiment-template.md)
 
 [Rayson 产品页](https://www.szrayson.com/product_23/137.html) 将 `-31BT` 列在 LPDDR5 6400 档。请按具体后缀和实物批次确认下表中的两处手册冲突。
 
@@ -43,7 +43,7 @@
 | `dram_tpr3` | `0x3800` | `0x3200` | 依据 ODT 开时的 VDDQ 标称值选择显式 500 mV，保留映射选择 0、供电组合 0，条件如上 |
 | `dram_tpr13` | `0x65` | `0x61` | 清 bit 2，保留双通道和固定组织，避免首次同时引入多频点 |
 
-其余 28 项一致。MR3 的 BG、MR22 的关闭 Link ECC 有文档支持。MR3 的 PDDS、MR11、12、14、17、三个 SoC PHY 电气字和 TPR6 都有继承成分。对 MRR 返回值、可编程 MR 和训练初值，应逐项区分。七组参考数据见 [矩阵](evidence/matrix.csv)。
+其余 28 项一致。MR3 的 BG、MR22 的关闭 Link ECC 有文档支持。MR3 的 PDDS、MR11、12、14、17、三个 SoC PHY 电气字和 TPR6 都有继承成分。对 MRR 返回值、可编程 MR 和训练初值，应逐项区分。七组参考数据见 [矩阵](../evidence/matrix.csv)。
 
 ## 3. 本地模型已经验证了什么
 
@@ -55,11 +55,11 @@
 | DDRC | 两通道 MSTR0=`0x01081008`，ADDRMAP3/4/5/7 依次为 `0x003f0909 / 0x101 / 0x1f020202 / 0x1f1f0808` |
 | 故障对照 | 第一次模拟 G 应答设为 `0xff`，返回 0，未进入 DFI、DFS 和保存 |
 
-[每次读点与回写](evidence/reads.csv) · [P0 消息](evidence/dmem.csv) · [双通道写入地址和函数](evidence/controller.csv) · [参数变体与失败对照](evidence/changes.csv)
+[每次读点与回写](../evidence/reads.csv) · [P0 消息](../evidence/dmem.csv) · [双通道写入地址和函数](../evidence/controller.csv) · [参数变体与失败对照](../evidence/changes.csv)
 
 ### 刷新时间与 RFM 的交叉检查
 
-按 CK 450 MHz、1 CK ≈ 2.222 ns 和 [通用寄存器表](../references/ddr54.md#memorymapxml) 的 LPDDR 字段解释。第 12 页给出 16 Gb die 的 BG/16B 模式下限。
+按 CK 450 MHz、1 CK ≈ 2.222 ns 和 [通用寄存器表](../../references/ddr54.md#memorymapxml) 的 LPDDR 字段解释。第 12 页给出 16 Gb die 的 BG/16B 模式下限。
 
 | 参数 | 手册 ns | 向上取整 CK | 回放字段 |
 | --- | ---: | ---: | --- |

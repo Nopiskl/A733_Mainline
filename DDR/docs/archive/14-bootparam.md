@@ -1,4 +1,4 @@
-[目录](README.md) · [Boot0 选组](02-boot0.md) · [PMU 兼容性](13-pmu-compat.md) · [English](en/pmu-and-bootparam.md#cache)
+[目录](../README.md) · [Boot0 选组](../02-boot0.md) · [PMU 兼容性](13-pmu-compat.md) · [English](en/pmu-and-bootparam.md#cache)
 
 # 14 A733 训练结果如何经 BSP U-Boot 写回，再交给下次启动的 libdram？
 
@@ -42,7 +42,7 @@
 
 ## 2. libdram 到底保存了什么？
 
-[第 0 组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7a/sys_config.fex#L122)和[第 2 组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7a/sys_config.fex#L192)在本次测试中均在四轮 PMU 完成、DFI 和 DFS 配置之后，调用一次 [save_phy_2d_training_result](../analysis/lp5_calls.csv#L357)。从 `init_DRAM` 的反汇编可以还原出下列逻辑。
+[第 0 组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7a/sys_config.fex#L122)和[第 2 组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7a/sys_config.fex#L192)在本次测试中均在四轮 PMU 完成、DFI 和 DFS 配置之后，调用一次 [save_phy_2d_training_result](../../analysis/lp5_calls.csv#L357)。从 `init_DRAM` 的反汇编可以还原出下列逻辑。
 
 ```c
 // 仅摘出核心初始化成功后的相关分支
@@ -68,7 +68,7 @@ if (!(p->dram_tpr1 & BIT(31)) && (p->dram_tpr10 & BIT(29))) {
 
 PHY 部分按 `起点 + lane × 0x200 + DBYTE × 0x2000` 读取半字，取低 7 位，每字节存一个码。每个 32 位词从低到高对应四个 DBYTE。这里不强行给两组码命名为特定 Rank、物理延迟或电压。保存函数本身只能证明它们的地址、位宽和复用顺序。
 
-LPDDR5 保存时先对两通道写 MR16=`0x05`，再分别读取 MR14 和 MR15，每个 MR 按 CH0/R0、CH0/R1、CH1/R0、CH1/R1 排列，最后写 MR16=`0x04`。可核对[实际 ARM 调用参数](../analysis/lp5_calls.csv#L358)。MR14/15 的回读值另存于扩展区，原表的 `dram_mr14` 仍可供其他频点使用。
+LPDDR5 保存时先对两通道写 MR16=`0x05`，再分别读取 MR14 和 MR15，每个 MR 按 CH0/R0、CH0/R1、CH1/R0、CH1/R1 排列，最后写 MR16=`0x04`。可核对[实际 ARM 调用参数](../../analysis/lp5_calls.csv#L358)。MR14/15 的回读值另存于扩展区，原表的 `dram_mr14` 仍可供其他频点使用。
 
 ## 3. 为什么在 U-Boot 头部只看到 32 个字？
 
@@ -105,7 +105,7 @@ if (magic_ok(bp) && bp->header.transfer_flag != 0) {
 
 ## 5. 第二次启动到底复用了什么？
 
-[回放脚本](tools/handoff.py#L331)在保存函数入口，给 72 个 PHY 半字注入低 7 位为 `01…48` 的标记，同时置入高位以验证掩码。对 MR14、MR15 分别模拟返回 `20 21 22 23` 和 `24 25 26 27`。这些是十六进制标记，**没有物理调参含义**。经过全志保存、Boot0 交接、U-Boot 格式化和模拟 MMC 写入，再把这 2048 字节原样交给下一次 Boot0。结果见[完整输出](evidence/bootparam.txt)。
+[回放脚本](../tools/handoff.py#L331)在保存函数入口，给 72 个 PHY 半字注入低 7 位为 `01…48` 的标记，同时置入高位以验证掩码。对 MR14、MR15 分别模拟返回 `20 21 22 23` 和 `24 25 26 27`。这些是十六进制标记，**没有物理调参含义**。经过全志保存、Boot0 交接、U-Boot 格式化和模拟 MMC 写入，再把这 2048 字节原样交给下一次 Boot0。结果见[完整输出](../evidence/bootparam.txt)。
 
 | 观察点 | A7A 第 0 组 | A7A 第 2 组 |
 | --- | --- | --- |
@@ -139,7 +139,7 @@ if (magic_ok(bp) && bp->header.transfer_flag != 0) {
 
 ## 6. 调试新颗粒时最有用的三个判断
 
-1. **参数来自哪里？** 普通 SD Boot0 校验魔数、Boot0 校验值、参数块校验和与芯片标识。任一不符都可以退回本次选出的头部参数并重新请求更新。已验证单独破坏一个训练字节、改变 Boot0 校验标识、改变芯片标识都会触发回退。启动日志里 `select dram paraN` 只能说明选组结果。更换同一块板上的 DRAM 并不必然改变这些校验条件，单改本机 FEX 也不会改变板上的 Boot0。参见[选组和缓存交叉实验](../analysis/bsp_boot0/parameter_source.csv)。
+1. **参数来自哪里？** 普通 SD Boot0 校验魔数、Boot0 校验值、参数块校验和与芯片标识。任一不符都可以退回本次选出的头部参数并重新请求更新。已验证单独破坏一个训练字节、改变 Boot0 校验标识、改变芯片标识都会触发回退。启动日志里 `select dram paraN` 只能说明选组结果。更换同一块板上的 DRAM 并不必然改变这些校验条件，单改本机 FEX 也不会改变板上的 Boot0。参见[选组和缓存交叉实验](../../analysis/bsp_boot0/parameter_source.csv)。
 2. **缓存是否落盘？** [U-Boot 外层函数](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/sprite/sunxi_boot_param.c#L97-L111)没有上送存储回调的返回值。模拟 `block_write` 返回零时，底层进入错误分支，`sunxi_bootparam_down()` 仍返回 0。首轮 RAM 中看到 `TPR1[31]=1` 或更新请求已清除，都不能证明写入成功。优先对比介质只读快照与下一次 Boot0 刚加载的块。串口 `skip update boot_param` 仅说明这次没有更新请求。
 3. **命中后训练失败会自动清缓存吗？** 在有效缓存的首次 G 模拟返回 `0xff` 时，两组 `init_DRAM` 都返回 0。普通 SD Boot0 在文件偏移 `0x170cc–0x170d0` 转到错误分支，与[公开入口](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L73)一致。在这条路径中没有看到主动删除缓存后按 FEX 重试。校验失败和训练失败要分开排查。
 
@@ -156,4 +156,4 @@ python -B docs/tools/fetch.py handoff
 python -B docs/tools/handoff.py
 ```
 
-[脚本](tools/handoff.py)使用 [Python 依赖](../analysis/requirements.txt)、ARM GCC、指定版本的 Radxa 公开源码和已有回放模型。它执行 SD Boot0 的加载、取址和整块传递函数，执行 V0.601 ARM 目标文件，并抽取编译 [Radxa U-Boot](https://github.com/radxa/u-boot/tree/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489) 的保留、格式化、校验和 MMC 回调代码。预先把选定组放入模拟头部，使用模板中的 Boot0 校验标识。各阶段由脚本衔接，MMC、芯片标识、PHY、MR 和 PMU 应答都在内存中模拟。未运行完整 U-Boot、原厂 ARC 固件或真实硬件。未改动 FEX、启动镜像或任何实板介质。
+[脚本](../tools/handoff.py)使用 [Python 依赖](../../analysis/requirements.txt)、ARM GCC、指定版本的 Radxa 公开源码和已有回放模型。它执行 SD Boot0 的加载、取址和整块传递函数，执行 V0.601 ARM 目标文件，并抽取编译 [Radxa U-Boot](https://github.com/radxa/u-boot/tree/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489) 的保留、格式化、校验和 MMC 回调代码。预先把选定组放入模拟头部，使用模板中的 Boot0 校验标识。各阶段由脚本衔接，MMC、芯片标识、PHY、MR 和 PMU 应答都在内存中模拟。未运行完整 U-Boot、原厂 ARC 固件或真实硬件。未改动 FEX、启动镜像或任何实板介质。

@@ -8,7 +8,7 @@
 
 ## Which firmware and supply rails apply?
 
-Radxa's [A7A](https://docs.radxa.com/en/cubie/a7a/hardware-use/hardware-info) uses LPDDR5. Its AW2501 configuration also carries group 10 for the A7Z LPDDR4 family. Without a valid cached parameter set, the selection experiment with ADC1 at 608 mV chose group 2 for PH16 low and group 10 for PH16 high. Check the final buffer after Bootparam loading. The [release comparison](../09-power.md#evidence) includes the exact boot-block lengths and hashes. R6 CLI and KDE shared an ordinary V0.601 Boot0 block. The R9 KDE sample embedded [V0.6036](../../../u-boot/awbin/a733/ddr.bin) in SPL. These observations apply to the specified samples.
+Radxa's [A7A](https://docs.radxa.com/en/cubie/a7a/hardware-use/hardware-info) uses LPDDR5. Its AW2501 configuration also carries group 10 for the A7Z LPDDR4 family. Without a valid cached parameter set, the selection experiment with ADC1 at 608 mV chose group 2 for PH16 low and group 10 for PH16 high. Check the final buffer after Bootparam loading. The [release comparison](../09-power.md#evidence) includes the exact boot-block lengths and hashes. R6 CLI and KDE shared an ordinary V0.601 Boot0 block. The R9 KDE sample embedded [V0.6036](../../../../u-boot/awbin/a733/ddr.bin) in SPL. These observations apply to the specified samples.
 
 The [A7A v1.10 schematic, pp. 4–6](https://dl.radxa.com/cubie/a7a/docs/hw/radxa_cubie_a7a_v1.10_schematic.pdf#page=4) and PRO3 LPDDR5 drawing route DCDC7 to VDD2H and ELDO1 through RP198 to VDD2L. DCDC6 supplies the SoC's VCC-DRAML and the DRAM's VDDQ via RP15, with RP20 open. The [A733 design guide](https://docs.allwinnertech.com/docs/soc/a733-aiot-linux/hardware-development/schematic-design-guide/#dram) gives the nominal supply levels. Confirm the actual assembly before using these connections on another PCB.
 
@@ -31,7 +31,7 @@ For [Rayson](rayson.md), 1075 mV would exceed the stated 970 mV independent VDD2
 
 ## Which of the 32 words does training adjust?
 
-The five A7A LPDDR5 groups and PRO3 main each read 24 words and skip eight. Across A7A's 24 MR/TPR fields, six vary, eleven remain identical yet are read, and seven are skipped. For a single frequency, Rayson also skips TPR2. PERF1 skips both TPR2 and MR14. See the [per-path data](../evidence/training-paths.csv) and [full field description](../10-parameters.md).
+The five A7A LPDDR5 groups and PRO3 main each read 24 words and skip eight. Across A7A's 24 MR/TPR fields, six vary, eleven remain identical yet are read, and seven are skipped. For a single frequency, Rayson also skips TPR2. PERF1 skips both TPR2 and MR14. See the [per-path data](../../evidence/training-paths.csv) and [full field description](../10-parameters.md).
 
 | Fields in the six multi-frequency cases | What the evidence supports |
 | --- | --- |
@@ -58,7 +58,7 @@ With the tested PRO3 settings, the ARM save routine stores 72 seven-bit PHY read
 | 1 | 1 | Table | Table | No |
 | 1 | 0 | Table | Extension | No |
 
-With TPR10 bit 31 set in the last case, P0 duplicates the first four extension MR bytes. A skipped fill leaves zeros in the model. It does not establish zero Vref on a device. See the [five message traces](../evidence/training-mr14.csv).
+With TPR10 bit 31 set in the last case, P0 duplicates the first four extension MR bytes. A skipped fill leaves zeros in the model. It does not establish zero Vref on a device. See the [five message traces](../../evidence/training-mr14.csv).
 
 <a id="community"></a>
 
@@ -68,6 +68,6 @@ The [SPL host](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce4533
 
 The [PMU dispatcher](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1684) selects steps and applies further conditions. The code searches CA timing windows, aligns WCK to CK using 15 phase samples and provides data self-test, deskew and weighted two-dimensional eye calculations. A bad starting point may prevent even the first test transfer. No input is guaranteed to be automatically corrected. The [source walkthrough](../11-training.md) traces actual calls, including the bit 6 path through step 19. The [v2 author report](https://lore-kernel.gnuweeb.org/u-boot/20261212222452.2930528-1-alastair%40d-silva.org/) covers Orange Pi 4 Pro at 3600 MT/s. This project has not validated the two patches together on hardware.
 
-The community table and A7A group 0 share MR11, MR12, MR14/15 and `SequenceCtrl=0x125f`. Expanding the table's `0x35` broadcasts gives **156 addresses**. Each of the six V0.601 multi-frequency cases changes exactly those addresses when TPR6 changes from `0x3514` to `0x3414`. Two table lines account for all 72 PHY addresses read by the save function. [Address-by-address data](../evidence/tpr6.csv) establish the overlap. The physical units of TPR6 and equivalence of the firmware algorithms remain open questions.
+The community table and A7A group 0 share MR11, MR12, MR14/15 and `SequenceCtrl=0x125f`. Expanding the table's `0x35` broadcasts gives **156 addresses**. Each of the six V0.601 multi-frequency cases changes exactly those addresses when TPR6 changes from `0x3514` to `0x3414`. Two table lines account for all 72 PHY addresses read by the save function. [Address-by-address data](../../evidence/tpr6.csv) establish the overlap. The physical units of TPR6 and equivalence of the firmware algorithms remain open questions.
 
 See [PMU compatibility and Bootparam](pmu-and-bootparam.md) for a byte comparison of the community message and the V0.601 host inputs, including what changes after U-Boot saves calibration data.

@@ -27,7 +27,7 @@ L1058 的步骤注释涉及 LPDDR4 1D。Verify each bit against the actual firmw
 
 `02_CINIT/modules/core/include/dwc_ddrctl_reg_map.h`  ·  L3247
 
-[BA 和 BG 对照 / Bank and bank group examples](../docs/10-parameters.md#basic)
+[BA 和 BG 对照 / Bank and bank group examples](../docs/04-fex.md#basic)
 
 <a id="dwc-ddrctl-apb-adrdec"></a>
 

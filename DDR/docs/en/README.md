@@ -1,66 +1,45 @@
-# A733 DDR engineering guide
+# How the A733 brings up LPDDR5
 
-[DDR home](../../README.md) · [中文详细章节](../README.md) · [Rayson parameters](rayson.md) · [Reproduction](replay.md) · [References](../../references/README.md)
+[中文正文](../README.md) · [Sources and input hashes](../../references/README.md)
 
-Start with the image that actually boots and the 32 words present when it calls `init_DRAM`. Two boards using the same SoC and FEX can see different inputs because of packaging, board selection or cached training data. The analysis below concerns the **ordinary AW2501 Boot0 templates and V0.601**. For a separate comparison with the `_lpddr5` SD template, R6 and R9, see [power and training](power-and-training.md). That chapter also covers the [32 input roles](power-and-training.md#inputs), [community PMU](power-and-training.md#community) and [new replay checks](replay.md#training).
+## Which code runs when the board starts?
 
-## Which implementation runs?
+The [Cubie A7A SD target](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L101-L107) copies a prebuilt Boot0 and updates its board parameters. That explains why a board can boot even though the public A733 object in `spl-pub` contains a short `init_DRAM` that returns zero. The [nboot source](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L73-L85) shows how the caller passes the argument. The packaged SD image establishes which implementation receives it.
 
-| Evidence | Finding |
-| --- | --- |
-| [Public nboot path and build options](../02-boot0.md) | The A733 public board configuration selects FPGA code. The non-FPGA `init_DRAM` in the public SD board object is only 18 bytes and normally returns zero. Disabling one macro leaves other definitions and link dependencies to resolve. |
-| [Radxa packaging](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L79) | Regular A7A/A7Z SD targets copy a prebuilt Boot0 image, then update the copy with board configuration. The separate source-build target follows another path. |
-| [ARM call sites](../../analysis/bsp_boot0/entry_evidence.txt) · [symbol matches](../../analysis/aw601_match.csv) | In the ordinary SD image the Thumb call at file offset `0x170c6` targets `0x2bdc`. Its 308-byte entry matches V0.601 after masking known relocations. Across this image 46 functions match uniquely, 214 branches check out and 12 arrays match byte for byte. |
-| [Selection tests](../../analysis/bsp_boot0/parameter_source.csv) | In the SD mode-3 case, the ADC bucket and first valid GPIO select a group. An empty slot falls back to the main group. A valid Bootparam can then supply different DRAM data. |
+The V0.601 ELF preserves function boundaries and relocation records. Of the 308 bytes in `init_DRAM`, 76 belong to relocations. The remaining 232 bytes match one location in the SD image, file offset `0x2bdc`. Decoding the linked calls leads to `dram_vol_set` and `mctl_core_init` at the independently matched addresses. The [function matches](../../analysis/aw601_match.csv) and [decoded branches](../../analysis/aw601_branches.csv) describe these two checks.
 
-The two public entry branches are chosen at compile time. In the ordinary SD template, `r0` is zero and `r1` is the pointer returned after Bootparam loading. The selected header holds 128 bytes at `+0x38`. The cache spans four 512-byte blocks. A valid cache must pass the magic, Boot0 checksum, data checksum and chip ID checks. On the fallback path, the selected 128 bytes are copied into the DRAM information area. That area is **512 bytes**. Keep the surrounding Bootparam context and the extension space for results, including writes at `+0x80…+0xcf`.
+Boot0 selects a parameter group and then tries to load a 2048-byte Bootparam block. A valid block can supersede the group just selected. Consequently, the group printed at boot and the data received by `init_DRAM` can differ.
 
-For example, with synthetic ADC 608 and GPIO0 low, the header selected group 2. A valid cache containing group 1 changed the actual input to group 1. A bad checksum restored the group 2 input. If a change seems ineffective, archive the packaged image, header, cache status and entry buffer before changing anything else. The [later U-Boot code](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/sprite/sunxi_boot_param.c) has a conditional update path. Verify persistence on the particular board.
+## Why does changing one parameter sometimes have no effect?
 
-[PMU messages and Bootparam](pmu-and-bootparam.md) follows the 80-byte extension through a simulated SD write and the next boot. [Reproduce the comparison](replay.md#handoff) to distinguish a cached startup from a fresh one.
+In the [PRO3 example](../04-fex.md), a four-state run reads 24 of 32 words. Only MR1, MR2, PARA2 and TPR10 receive writes to the base table. MR1 and MR2 acquire forced bits before training. PARA2 receives the calculated size. TPR10 records how later boots should choose initial values.
 
-## What the host does
+For example, writing zero or eight to MR2 produces the same message byte. MR17 illustrates a different behavior. Two slots acquire additional bits while the input word itself stays unchanged.
 
-This is a condensed reconstruction. Labels for operations group several calls. See the [full call sequence](../../analysis/lp5_calls.csv), [relocations](../../analysis/aw601_refs.csv) and [Chinese pseudocode](../03-init.md).
-
-```text
-init_DRAM(0, p):
-    prepare SoC controls and request board voltages
-    if tpr13 bit 0 is clear: scan geometry, retrying the core as needed
-    set clocks, resets and MBUS
-    for each enabled channel:
-        configure the bus, address map, timings and refresh
-        prepare the controller for PHY initialization
-    configure the PHY and load IMEM
-    for each state in [P0] or [P1, P2, P3, P0]:
-        program state-specific CSRs and DFI clock
-        populate DMEM, apply CA and DQ mapping
-        start firmware, wait for the mailbox result, stop on failure
-        load state-specific PIE data
-    load common PIE data
-    for LPDDR5: apply training feedback to each enabled controller
-    complete DFI handshaking and restore controller operation
-    if enabled: generate DFS commands
-    if enabled: save training data in the extended parameter buffer
-    derive or override size, update the buffer, run the short memory test
-    return size in MiB on success, or zero on failure
+```c
+p->dram_mr2 |= 0x88;
+for (unsigned i = 0; i < 4; ++i)
+    msg->mr17[i] = p->dram_mr17 | ((i & 1) ? 0x28 : 0);
 ```
 
-For controller work, start at `mctl_channel_init`, `mctl_com_init` and `mctl_com_set_channel_timing`. Track the LPDDR5 correction in `mctl_com_set_channel_timing_after_phy`, then `mctl_dfi_init` and `mctl_com_set_controller_after_phy`. The first group establishes timings. The feedback stage can change them after firmware execution. In the [dual-rank group 2 experiment](../../analysis/feedback.csv), injecting `0x0404` at DMEM byte offset `+0x28` changed three read-to-write counts by four. Offsets `+0x26`, `+0x2c` and `+0x30` affected other fields. These are controlled inputs. Capture real DMEM after each G return and before the next F load, together with controller values before and after the correction.
+Training can find a sampling point within a working signal window. It relies on the correct supply rails, signal routing, geometry and protocol being in place. The [MR14 experiment](../evidence/training-mr14.csv) shows that even the source of an initial voltage reference depends on the selected frequency state and the previous boot.
 
-### What can be attributed to the IP vendor?
+## What survives a power cycle?
 
-PHYInit phase names, mailbox accesses and the separation of IMEM, DMEM and PIE provide strong evidence of a shared interface and sequence. C configures the PHY, D loads instructions, E sets the DFI clock, F prepares data, G executes firmware and I loads PIE. The embedded PMU executes training. The ARM emulator supplies its responses. Neither the precise algorithm nor the source reuse percentage can be established from these traces.
+The ARM code programs the controller and PHY, loads ARC instructions into IMEM, and supplies state-specific data through DMEM. On the four-state path the PMU runs at P1, P2, P3 and P0. The host consumes timing feedback immediately. After all four runs it can also save 72 seven-bit PHY codes and eight MR14/15 readbacks in the 80 bytes following the basic parameters.
 
-The DDR controller comparison rests on register behavior, including timing, address mapping and DFI, plus platform-specific clock, channel and DFS handling. Of [83 normalized offsets](../../analysis/bsp_boot0/ddrc_crosswalk.csv) in the LP5 baseline, 60 matched the comparison instance and 22 matched the generic map only. `0x5b8` remains unnamed. The [reference instance](../../references/ddr54.md) targets DDR4/DDR5 and has shared LPDDR paths in CINIT. Treat its names and field labels as annotations. The [UDIMM diagram](../../work/ddr54-init.html) illustrates that reference when opened locally. Follow the ARM trace for A733.
+Boot0 passes the basic words to the U-Boot header and a full copy of Bootparam to a separate location. [BSP U-Boot](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/sprite/sunxi_boot_param.c#L42-L111) sets TPR1 bit 31 when processing an update request. The [MMC callback](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/mmc/sdmmc.c#L126-L141) writes four sectors at LBA 24496 in the examined SD layout. On the next boot the saved PHY codes can be applied at every frequency state. Only P0 uses the saved MR data in the tested configuration. Both boots still start the PMU four times. The [two-boot experiment](../evidence/bootparam.txt) used synthetic readbacks and simulated storage.
 
-## Comparing the code lines
+## What changes in the community implementation?
 
-The [revision manifest](../../references/sources.csv) pins each tree and submodule. Observations about upstream apply to those commits.
+The [community host driver](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L924-L974) expands register tables, patches a message template and launches ARC firmware. The four per-lane entries beginning at [PHY address 0x0a92009c](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733_tables.h#L208) cover 144 addresses. With the AC and DBYTE entries the set reaches 156, exactly the addresses affected by TPR6 in the V0.601 tests. The host still tries rank configurations and can repeat initialization for 12 Gbit dies. This driver has no observed counterpart to the BSP Bootparam persistence path.
 
-- The official U-Boot snapshots checked in this study lacked an A733-specific DRAM driver. The InfernoEmbedded host branch adds a sunxi SPL path for Orange Pi 4 Pro. Its complete path needs compatible PMU firmware and generated headers. A missing-firmware build can return zero.
-- The community `dram_sun60i_a733_tables.h` holds controller writes, training messages, board mapping, PIE and post-training setup. In a [raw table comparison](../../analysis/community_table.csv), 69 of 79 distinct addresses agreed with the first CH0 writes of A7A group 2. Ten differed and seven entries repeated. Dynamic edits and board differences matter. Keep the PMU and LPDDR4 experiments at their respective revisions.
-- Check protocol detection using both LP4 and LP5 traces. In the compared samples `MSTR0` bit 19 was set for both. The generic map points to bits 1 and 3 for LP4 and LP5. A single sample cannot settle the implementation on another revision.
-- Radxa dlan17 embeds [ddr.bin](../../../u-boot/awbin/a733/ddr.bin), whose version string is V0.6036. [V0.6035 against V0.601](../../analysis/versions.csv) shows refresh and address-map differences. [Partial matches to V0.6036](../../analysis/radxa6035_match.csv) do not establish that it behaves exactly like V0.6035.
+The [community ARC program](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1684) implements its own calibration algorithms. In one controlled single-state comparison, all 262 input bytes matched the community template. The original A7A profiles differed by 6 and 23 bytes at P0. The [message comparison](../evidence/pmu-compat.csv) ends before ARC execution. Identical training results and drop-in compatibility remain unproven. These community commits are distinct from the [official snapshot](https://github.com/u-boot/u-boot/blob/af98660d5964864feb70e7a7b5d963725e11c1fd/arch/arm/mach-sunxi/Makefile) used for comparison.
 
-The [Chinese U-Boot chapter](../07-uboot.md) links to the specific driver, PMU, packaging and table sources. Before changing code, decide which artifact the board will actually execute.
+## Why does ELDO1 differ from the schematic?
+
+For the examined PRO3 and A7A wiring, DCDC7 feeds VDD2H, ELDO1 feeds VDD2L, and DCDC6 feeds both SoC DRAML and DRAM VDDQ. TPR3 bit 20 selects the regulator mapping. TPR0 bit 16 chooses a single request for the first two outputs. TPR3 bits 15 through 8 specify the third in 10 mV units.
+
+An ELDO1 request of 1080 mV becomes 1075 mV with the [driver’s 25 mV step](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_power/pmu_axp8191.c#L107). The 175 mV difference from the schematic’s 900 mV comes from the shared request policy. Changing TPR3 from `0x3800` to `0x3200` changes DCDC6 from 560 to 500 mV while leaving ELDO1 alone. The [A7A schematic](https://dl.radxa.com/cubie/a7a/docs/hw/radxa_cubie_a7a_v1.10_schematic.pdf#page=4) identifies the connections. Actual pin voltages during training and frequency changes still require measurements.
+
+[Detailed explanation in Chinese](../09-power.md) · [Earlier studies and experiments](../archive/README.md)

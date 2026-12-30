@@ -1,6 +1,6 @@
 # Rayson RS1G32LO5D2FDB-31BT on A733
 
-[Engineering guide](README.md) · [中文评审](../06-rayson.md) · [Annotated FEX](../../work/RS1G32LO5D2FDB-31BT.fex) · [Values only](../../work/RS1G32LO5D2FDB-31BT-no-comments.fex) · [Test record](experiment-template.md)
+[Engineering guide](README.md) · [中文评审](../06-rayson.md) · [Annotated FEX](../../../work/RS1G32LO5D2FDB-31BT.fex) · [Values only](../../../work/RS1G32LO5D2FDB-31BT-no-comments.fex) · [Test record](experiment-template.md)
 
 **Status — single-frequency candidate for offline review.** No physical board, validated boot image, PMU execution or temperature and stress results are available. The [manufacturer listing](https://www.szrayson.com/product_23/137.html) places the exact `-31BT` suffix in the LPDDR5 6400 class. The initial 3600 MT/s target is a bring-up choice. The [Rev. 1.1 datasheet](https://szrayson.com/static/upload/file/20240719/1721368816772915.pdf) has two discrepancies to resolve with the supplier before relying on this configuration.
 
@@ -15,7 +15,7 @@
 
 The manual gives a single 4 GiB package, two x16 channels and one rank each. In BG mode, two BG bits, two BA bits, 16 row bits and ten effective column bits including burst addressing give `2^(2+2+16+10) × 16 × 2` bits. The corresponding geometry words are `0xa10a` and `1`. A configuration of the same capacity can use different rank and row counts.
 
-[A7A group 7](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7a/sys_config.fex#L261) matches this organization. The candidate changes four of its 32 inputs. It retains all 14 MR inputs. Check the [exact word matrix](../evidence/matrix.csv) and [read sites and write-back](../evidence/reads.csv). Each entry has a four-byte little-endian slot at `4 × index`.
+[A7A group 7](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7a/sys_config.fex#L261) matches this organization. The candidate changes four of its 32 inputs. It retains all 14 MR inputs. Check the [exact word matrix](../../evidence/matrix.csv) and [read sites and write-back](../../evidence/reads.csv). Each entry has a four-byte little-endian slot at `4 × index`.
 
 | Word | Field without `dram_` | How to interpret this candidate |
 | ---: | --- | --- |
@@ -41,13 +41,13 @@ The manual gives a single 4 GiB package, two x16 channels and one rank each. In 
 | 30 | `tpr13` | **0x65 → 0x61**. Bit 0 skips geometry discovery, bit 2 disables DFS when clear, bit 6 enables CH1. PHY training still runs. Bit 5 remains unresolved. |
 | 31 | `tpr14` | Zero placeholder. No read observed. |
 
-The [pre-G DMEM table](../evidence/dmem.csv) uses the community ABI as a decoding aid. These bytes show what the host prepared. The final device state requires an actual mode-register read. The [variation table](../evidence/changes.csv) includes deliberately synthetic inputs for comparing branches. Keep them off the board.
+The [pre-G DMEM table](../../evidence/dmem.csv) uses the community ABI as a decoding aid. These bytes show what the host prepared. The final device state requires an actual mode-register read. The [variation table](../../evidence/changes.csv) includes deliberately synthetic inputs for comparing branches. Keep them off the board.
 
 ## Electrical evidence and open questions
 
-Seven LPDDR5 groups across three BSP configurations share `0x0e0e0e0e`, `0x0f0f0f0f` and `0xec030e0f`. These are common board inputs. During [96 single-bit trials](../evidence/phy-bits.csv), the two DX words changed C-phase P0 CSR writes under masks `0x0f0f0f0f` each. CA showed `0xff030f0f`. Later PIE writes can overwrite fields. Hardware reset values, calibrated impedance in ohms and board margin remain unverified.
+Seven LPDDR5 groups across three BSP configurations share `0x0e0e0e0e`, `0x0f0f0f0f` and `0xec030e0f`. These are common board inputs. During [96 single-bit trials](../../evidence/phy-bits.csv), the two DX words changed C-phase P0 CSR writes under masks `0x0f0f0f0f` each. CA showed `0xff030f0f`. Later PIE writes can overwrite fields. Hardware reset values, calibrated impedance in ohms and board margin remain unverified.
 
-At CK 450 MHz, 280 ns corresponds to 126 cycles. The observed refresh field in `RFSHSET1TMG1` is 171 cycles under the reference interpretation. `RFSHSET1TMG2` gives 41 and 4 cycles for the 90 ns and 7.5 ns checks in the selected mode. [Controller observations](../evidence/controller.csv) include both channels. Verify real refresh mode, RFM, MR27/MR57 and temperature behavior on the target.
+At CK 450 MHz, 280 ns corresponds to 126 cycles. The observed refresh field in `RFSHSET1TMG1` is 171 cycles under the reference interpretation. `RFSHSET1TMG2` gives 41 and 4 cycles for the 90 ns and 7.5 ns checks in the selected mode. [Controller observations](../../evidence/controller.csv) include both channels. Verify real refresh mode, RFM, MR27/MR57 and temperature behavior on the target.
 
 ## What to collect next
 

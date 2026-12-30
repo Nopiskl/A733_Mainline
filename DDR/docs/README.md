@@ -1,72 +1,47 @@
-# A733 DRAM 初始化与 Rayson 适配交接
+# A733 的 LPDDR5 初始化
 
-**2026-12-31 的工作区快照** · 全志 A733 / sun60iw2p1 · AW2501 普通 Boot0 · libdram V0.601 · Rayson RS1G32LO5D2FDB-31BT
+Radxa 把板级参数写进一份已经带有 DDR 初始化代码的 Boot0。启动时，Boot0 先决定哪组数据有效，再调用 `init_DRAM`。这份代码既会改写收到的参数，也会把训练后读到的部分数据留在参数表后面。等 BSP U-Boot 运行起来，它还能把整个参数块存到卡上，改变下一次启动的输入。
 
-接手时先回答两个问题。**本次启动实际送入库的是哪 32 个词？这块 PCB 的供电、引脚和 DRAM 协议能否使用这组值？** 第一个问题已能在离线环境复现选参、缓存和 ARM 端行为。第二个问题需要目标板资料和实测。
+## 从启动镜像到控制器
 
-[训练对照实验](08-replay.md#training) · [逐组访问](evidence/training-paths.csv) · [逐地址回读](evidence/tpr6.csv) · [MR14 条件组合](evidence/training-mr14.csv)
+**[01　怎样在裸镜像中找到 libdram](01-context.md)**
 
-**当前进度到单频候选表和 ARM 离线验证为止。** 两份 FEX 都是独立的 `[dram_para]` 配置段。没有把它们合入正式 BSP，未生成该颗粒的可烧录镜像，未运行真实 PHY 固件，未做上电、训练、压力或温度验证。不能以模拟返回 4096 MiB 放行硬件。
+同一个函数在 ELF 和 Boot0 里的字节并不完全相同。重定位记录能解释哪些位置会变，再用真实的跳转目的地址和运行轨迹核对它的身份。
 
-## 开始工作
+**[02　Radxa 的 Boot0 怎样调用到 libdram](02-boot0.md)**
 
-| 接手任务 | 先看 | 产物或下一步 |
-| --- | --- | --- |
-| 只想弄清做过什么 | [01 工作区、历史问题和结论](01-context.md) | 版本、资料边界、问题索引、结论修正 |
-| 查 Boot0 到底执行了谁，为什么改表没生效 | [02 BSP 打包、链接、选组和 Bootparam](02-boot0.md) | 先核实启动介质、模板、头部、缓存和最终 `buf` |
-| 读懂 `init_DRAM`、还原控制器或 PHY | [03 调用链与 Synopsys 对照](03-init.md) | 主机伪代码、DDRC、PHY、反馈、DFI、DFS、返回 |
-| 查某个 FEX 字段 | [04 参数总表与电气配置](04-fex.md) · [05 MR 和 TPR 详解](05-mr-tpr.md) | 查 32 个词的输入、偏移、使用者和证据 |
-| 在目标板上继续物料适配 | [06 Rayson 评审与验证计划](06-rayson.md) | 优先确认 MR8、R10、ZQ、供电和 DQ/CA 线序 |
-| 对比主线、社区实现、寄存器表 | [07 U-Boot 与其他库版本](07-uboot.md) | 分开看控制器、训练固件、板级表和启动封装 |
-| 核对 PRO3 / A7A 供电、Radxa 发行版本 | [09 电源和镜像](09-power.md) | 分清图纸标称、库请求、PMIC 设定和实测，核对 VDD2L、VDDQ |
-| 查 32 项里哪些能改、会被覆盖或跳过 | [10 V0.601 逐项分析](10-parameters.md) | 多频、单频、LPDDR4 对照，MR14 来源与训练后回读 |
-| 看社区如何完成训练 | [11 ARM 和 ARC 固件](11-training.md) | CA 搜索、WCK/CK 对齐、眼图与 156 个地址的对应关系 |
-| 找讨论中的解释和修正 | [12 讨论问答](12-discussion.md) | V881 文档边界、固定参数的设计取舍、训练能纠正什么 |
-| 判断能否直接替换全志训练固件 | [13 PMU 接口与兼容性](13-pmu-compat.md) | 对比九轮消息、内部常量、步骤掩码与反馈位置 |
-| 追踪训练结果如何传到下一次启动 | [14 Bootparam 保存与复用](14-bootparam.md) | 两份参数副本、80 字节扩展区、SD 写入、缓存失效与写入失败 |
-| 复跑已有工作，收集新证据 | [08 复现、数据说明与排障](08-replay.md) · [记录模板](experiment-template.md) | 本地只读校验、成功和失败回放、单位扰动、历史回归 |
+公开目录里有一个返回 0 的同名函数，普通 A7A 镜像却能启动。原因藏在打包规则引用的文件路径里。
 
-### 当前候选
+**[03　进入 init_DRAM 以后发生了什么](03-init.md)**
 
-- [带注释 FEX](../work/RS1G32LO5D2FDB-31BT.fex) 记录条件和采用原因。[无注释 FEX](../work/RS1G32LO5D2FDB-31BT-no-comments.fex) 保留同样 32 个输入词，十六进制前导零允许不同。
-- 单封装 4 GiB，两个 x16 通道，每通道一个 Rank。暂按 LPDDR5 的 `type=9` 分支，WCK 1800 MHz，CK 450 MHz，目标 3600 MT/s。仅 P0。颗粒手册的速率等级为 6400 Mb/s/pin。
-- 以 [Cubie A7A 的海力士 4 GB 组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7a/sys_config.fex#L261) 为参考，只改了 `clk`、`tpr2`、`tpr3`、`tpr13`。14 个 MR 输入全部沿用。当前 `tpr3=0x3200` 的 DCDC6 请求为 500 mV，板上电源归属和允许范围仍需确认。
-- **首要缺口**是目标板原理图或网表、实物料号与版本确认、启动介质及实际 Boot0，随后才是上板串口和训练后数据。现有材料中没有可证明这块板已经跑通的记录。
+沿着 C 伪代码看供电、扫描、控制器配置、PHY 训练和容量自检。训练结束后，控制器还要按 PHY 反馈再修正一次时序。
 
-### 先运行一个不会改写历史结果的检查
+## 从 FEX 到训练固件
 
-从仓库的 `DDR/` 目录执行，系统 Python 3.12 即可做第一步。第二步需要 ARM GCC 和 Python 依赖，详见 [复现说明](08-replay.md)。
+**[04　LPDDR5 的 32 项完整参数表](04-fex.md)**
 
-```powershell
-python -B docs/tools/check.py
-python -m pip install -r analysis/requirements.txt
-python -B docs/tools/fetch.py replay
-python -B docs/tools/check.py --replay
-```
+逐项对照 PRO3 原值、是否读取、哪些位真正生效、哪些值会被覆盖，以及改动最后留在哪里。
 
-成功路径期望一次核心初始化、一次 G、零条 DFS、返回 4096 MiB。首次 PMU 模拟应答改成 `0xff` 后期望返回 0，跳过 DFI 和保存。外部电源函数是桩，邮箱与硬件状态由脚本提供。
+**[05　MR 和 TPR 哪些能改，哪些由库决定](05-mr-tpr.md)**
 
-## 两条基线要分开
+同样改一个字，有时改变消息，有时只改第一轮的初值，还有些位在进固件前就被补回。MR14、TPR10 和多频选择各有自己的条件。
 
-| 工作对象 | 输入 | 典型结果 |
-| --- | --- | --- |
-| [旧分析的 lp5](../analysis/cases.csv) | A7A `[dram_para2]`，长鑫 8 GB，`para2=0x1001`、`tpr13=0x65` | 8192 MiB，四次 G，75 条 DFS |
-| [本次 Rayson](evidence/reads.csv) | 以 A7A `[dram_para7]` 为参考，`para2=1`、`tpr13=0x61` | 4096 MiB，一次 G，零条 DFS |
+**[06　社区 U-Boot 的静态表怎样交给 PMU](06-community.md)**
 
-## 证据怎样使用
+从一条 `0x35` 的表项展开到 36 个 PHY 地址，再看 ARM 如何装入 ARC 程序和 262 字节训练消息。
 
-| 标识 | 能回答 | 仍需补证 |
-| --- | --- | --- |
-| 手册 | 该文档明确列出的组织、限制、位定义 | 文档冲突、未列字段和板上实际装料 |
-| 源码 | 指定仓库和提交中实际写出的逻辑 | 该代码有没有进入某个镜像 |
-| 静态 | ELF 符号、重定位、Thumb 指令、镜像匹配 | 特定启动走的分支和芯片的实测状态 |
-| 回放 | 受控输入下原 ARM 指令的访问、计算、条件和回写 | PMU 内部算法、真实电源、电气裕量 |
-| 参考或推断 | 跨资料对应、继承的初值和可验证假设 | 要求补充匹配版本的规格、目标板资料或实测 |
+## 从本次训练到下次启动
 
-[参数矩阵](evidence/matrix.csv) · [参数读取点](evidence/reads.csv) · [训练前消息](evidence/dmem.csv) · [双通道寄存器](evidence/controller.csv) · [参数差分](evidence/changes.csv) · [96 位电气差分](evidence/phy-bits.csv)
+**[07　训练结果怎样经过 U-Boot 写回和复用](07-training.md)**
 
-## 下一轮实验
+72 个 PHY 码和 8 个 MR 读数藏在 32 个参数之后。沿着两次启动追踪这 80 字节，就能看出为什么缓存命中后依然会启动 PMU。
 
-从[公开参考资料](../references/README.zh-CN.md)确认代码版本，保留板号、BOM、引脚映射、镜像哈希和本次启动实际使用的 32 个词。复现时区分静态分析、ARM 回放和实板记录。对照 [06](06-rayson.md) 检查供电和协议，再用[记录模板](experiment-template.md)归档每次实验。所有命令从 `DDR/` 运行。
+**[08　原厂与社区 PMU 能否得出相同结果](08-pmu.md)**
 
-[中文首页](../README.zh-CN.md) · [English guide](en/README.md) · [实验输入清单](../references/inputs.csv)
+相同的训练消息只解决了输入问题。CA 窗口、WCK 对齐和控制器反馈能进一步说明两套实现已经对应到哪一步。
+
+**[09　从 TPR0、TPR3 追到 PRO3 和 A7A 的供电](09-power.md)**
+
+ELDO1 在图纸上标 900 mV，代码请求 1080 mV，寄存器对应 1075 mV。沿着原理图和驱动可以分别解释这些差值。
+
+[原始参数矩阵](evidence/matrix.csv) · [参考来源](../references/README.zh-CN.md) · [English](en/README.md) · [旧版专题与实验归档](archive/README.md)

@@ -1,4 +1,4 @@
-[交接入口](README.md) · [物料检查](06-rayson.md) · [复现方法](08-replay.md)
+[交接入口](../README.md) · [物料检查](06-rayson.md) · [复现方法](08-replay.md)
 
 # A733 DRAM 实验记录模板
 

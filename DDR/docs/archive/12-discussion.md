@@ -1,4 +1,4 @@
-[目录](README.md) · [早期问题](01-context.md) · [32 项速查](10-parameters.md) · [English](en/power-and-training.md)
+[目录](../README.md) · [早期问题](../01-context.md) · [32 项速查](10-parameters.md) · [English](en/power-and-training.md)
 
 # 12 换颗粒、改参数与训练的讨论问答
 
@@ -10,13 +10,13 @@
 
 例如该页参数概览把 TPR10～12 列在相位延迟一类，示例还用到 `dram_zq` 和 `dram_odt_en`。在 A733 V0.601 的 LPDDR5 回放中，TPR10 的 `[28:16]` 进入 PHY 训练步骤掩码，TPR11、12 在所测路径都没有读取。甚至同是 A733，换成 [R9 的 V0.6036](09-power.md#images) 后，TPR0 高位也有新用途。
 
-验证顺序是先查[实际入口参数](02-boot0.md)，再查[读取位置](evidence/reads.csv)和[单变量改动](evidence/changes.csv)，最后对照协议、PMIC 和主板网表。颗粒手册能解释 MR 位义，全志 TPR 编码还要靠对应版本的实现确认。
+验证顺序是先查[实际入口参数](../02-boot0.md)，再查[读取位置](../evidence/reads.csv)和[单变量改动](../evidence/changes.csv)，最后对照协议、PMIC 和主板网表。颗粒手册能解释 MR 位义，全志 TPR 编码还要靠对应版本的实现确认。
 
 <a id="shared"></a>
 
 ## 2. A7A 换了颗粒，为什么许多 MR 和 TPR 一样？
 
-把 [A7A 五组 LPDDR5](evidence/matrix.csv) 的 14 个 MR 和 10 个 TPR 与[参数读取记录](evidence/training-paths.csv)对起来，24 项中有 18 项取值相同，其中 11 项仍被读取。
+把 [A7A 五组 LPDDR5](../evidence/matrix.csv) 的 14 个 MR 和 10 个 TPR 与[参数读取记录](../evidence/training-paths.csv)对起来，24 项中有 18 项取值相同，其中 11 项仍被读取。
 
 | 组间变化 | 是否读取 | 字段 |
 | --- | --- | --- |
@@ -28,7 +28,7 @@
 
 ### 三个经常共用的电气值是硬件默认值吗？
 
-[七组表](evidence/matrix.csv)中的 `dx_odt=0x0e0e0e0e`、`dx_dri=0x0f0f0f0f`、`ca_dri=0xec030e0f` 是板级常用配置。清零没有触发库自动补回原值，硬件复位值另需证明。读数据时关注颗粒驱动和 SoC 端接，写数据时关注 SoC 驱动和颗粒端接。Vref 还受接收端、负载和电平影响。当前 [96 次逐位试验](evidence/phy-bits.csv)确定了哪些位影响 PHY 写入，未给出可靠的欧姆换算。
+[七组表](../evidence/matrix.csv)中的 `dx_odt=0x0e0e0e0e`、`dx_dri=0x0f0f0f0f`、`ca_dri=0xec030e0f` 是板级常用配置。清零没有触发库自动补回原值，硬件复位值另需证明。读数据时关注颗粒驱动和 SoC 端接，写数据时关注 SoC 驱动和颗粒端接。Vref 还受接收端、负载和电平影响。当前 [96 次逐位试验](../evidence/phy-bits.csv)确定了哪些位影响 PHY 写入，未给出可靠的欧姆换算。
 
 <a id="fixed"></a>
 
@@ -45,14 +45,14 @@ elif dram_type == 9:
     mr2 |= 0x88
 ```
 
-在先前的独立实验中，以下两组都固定其余 31 个输入，分别把 MR2 从 `0x00` 遍历到 `0xff`，每次重新进入初始化。这 512 次遍历未包含在[本次训练脚本](tools/training.py)内。
+在先前的独立实验中，以下两组都固定其余 31 个输入，分别把 MR2 从 `0x00` 遍历到 `0xff`，每次重新进入初始化。这 512 次遍历未包含在[本次训练脚本](../tools/training.py)内。
 
 | 基准 | 256 种输入的结果 | 复核位置 |
 | --- | --- | --- |
 | [EVB1 主组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/evb1/sys_config.fex#L121)，LPDDR4 系列 | `0x3f` 和 `0xbf` 各 128 次 | RAM 中 MR2、INITMR0 低字节、首次消息 `+0x33` 一致 |
 | [PERF1 主组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/perf1/sys_config.fex#L121)，LPDDR5 | 64 种结果，各 4 次 | RAM 中 MR2 和首次消息 `+0x5e` 一致 |
 
-LPDDR4 的低七位均被覆盖。A7Z 与 PRO3 第 1 组的 INITMR0 分别为 `0x00fc003f` 和 `0x0074003f`，MR1 能保留部分变化。LPDDR5 的 MR2 输入 `00` 和 `08` 都变成 `88`，`01` 变成 `89`。在相同的模拟反馈下，PERF1 的 256 个控制器结束快照相同，不能据此推断中间所有写入都一样。[LP4 记录](../analysis/lp4_fixed_mmio.csv#L275)和[多组回写](../analysis/params.csv)可核对基准。
+LPDDR4 的低七位均被覆盖。A7Z 与 PRO3 第 1 组的 INITMR0 分别为 `0x00fc003f` 和 `0x0074003f`，MR1 能保留部分变化。LPDDR5 的 MR2 输入 `00` 和 `08` 都变成 `88`，`01` 变成 `89`。在相同的模拟反馈下，PERF1 的 256 个控制器结束快照相同，不能据此推断中间所有写入都一样。[LP4 记录](../../analysis/lp4_fixed_mmio.csv#L275)和[多组回写](../../analysis/params.csv)可核对基准。
 
 还有四种常见原因。
 
@@ -61,7 +61,7 @@ LPDDR4 的低七位均被覆盖。A7Z 与 PRO3 第 1 组的 INITMR0 分别为 `0
 - **切换路径后不再读。** A7A 第 2 组从 `TPR13=0x65` 改为 `0x61`，四轮降至一轮，TPR2 被跳过。MR14 则取决于 [TPR1、TPR10 与频点](10-parameters.md#mr14)。
 - **清零触发回退。** 只清 TPR10 的 13 位步骤掩码，PRO3 主组 `0x325f0000 → 0x20000000`，四轮都是 `0x031f`。A7Z `0x721f0000 → 0x60000000`，首轮为 `0x031f`，回写后后三轮都是 `0x021f`。清零不等于关闭训练。
 
-复核[普通 SD 原始模板](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/bin/boot0_sdcard_sun60iw2p1.bin)时，MR1/2 操作在文件偏移 `0xf46a～0xf47a`、`0xf754～0xf760`，保存阶段的常量在 `0x10594` 附近，训练掩码回退在 `0x11bae～0x11bbc`、`0x12c9c～0x12caa`。偏移限于 [SHA-256 以 4181b7eba9c9 开头的模板](../references/inputs.csv)。
+复核[普通 SD 原始模板](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/bin/boot0_sdcard_sun60iw2p1.bin)时，MR1/2 操作在文件偏移 `0xf46a～0xf47a`、`0xf754～0xf760`，保存阶段的常量在 `0x10594` 附近，训练掩码回退在 `0x11bae～0x11bbc`、`0x12c9c～0x12caa`。偏移限于 [SHA-256 以 4181b7eba9c9 开头的模板](../../references/inputs.csv)。
 
 ## 4. 为什么固定部分参数？是为了防止客户乱改吗？
 
@@ -96,7 +96,7 @@ LPDDR4 的低七位均被覆盖。A7Z 与 PRO3 第 1 组的 INITMR0 分别为 `0
 
 在这六组 LPDDR5 回放里，32 个输入槽中 ARM 写过 PARA2、MR1、MR2 和 TPR10。MR12、MR14 和 TPR6 保持输入值。**按位补常量、计算容量、清状态标志、保存校准结果是四件事。**
 
-以 PRO3 主组为例，只追踪 156 个受 TPR6 影响的地址中会被保存的 72 个。下面是简化伪代码，`pack_index` 的实际顺序见[地址表](evidence/tpr6.csv)。
+以 PRO3 主组为例，只追踪 156 个受 TPR6 影响的地址中会被保存的 72 个。下面是简化伪代码，`pack_index` 的实际顺序见[地址表](../evidence/tpr6.csv)。
 
 ```python
 seed = (tpr6 >> 8) & 0x7f     # 0x3514 → 0x35
@@ -116,7 +116,7 @@ buf + 0xc8 … 0xcb     4 个 MR14 读数
 buf + 0xcc … 0xcf     4 个 MR15 读数
 ```
 
-[标记值实验](08-replay.md#training)证明特定分支怎样保存和重新使用这 80 字节。下次回放手动传入扩展区，模拟器没有执行 PMU 算法，也没有证明重新上电后缓存仍有效。哪一轮使用表值、历史值或跳过填充见[五组观察](evidence/training-mr14.csv)。
+[标记值实验](08-replay.md#training)证明特定分支怎样保存和重新使用这 80 字节。下次回放手动传入扩展区，模拟器没有执行 PMU 算法，也没有证明重新上电后缓存仍有效。哪一轮使用表值、历史值或跳过填充见[五组观察](../evidence/training-mr14.csv)。
 
 ## 8. 社区 U-Boot 怎样减少配置复杂度？
 
@@ -126,8 +126,8 @@ buf + 0xcc … 0xcf     4 个 MR15 读数
 
 ## 9. 社区 PMU 能把原厂所有指令翻译一遍，得到相同结果吗？
 
-ARM 给 PHY 装载整份 ARC 程序，另用消息选择训练步骤。社区代码独立执行训练。调整 A7A 第 0 组至单频 3600 MT/s 后，[消息的全部 262 字节](evidence/pmu-compat.csv)与社区模板相同。两份原始 FEX 的 P0 分别差 6 和 23 字节。相同的消息、工作区中 30 个对应初值和反馈地址，支持继续测试替换方案。要验证结果等价，还要在同一块板上测量，见[第 13 章](13-pmu-compat.md)。
+ARM 给 PHY 装载整份 ARC 程序，另用消息选择训练步骤。社区代码独立执行训练。调整 A7A 第 0 组至单频 3600 MT/s 后，[消息的全部 262 字节](../evidence/pmu-compat.csv)与社区模板相同。两份原始 FEX 的 P0 分别差 6 和 23 字节。相同的消息、工作区中 30 个对应初值和反馈地址，支持继续测试替换方案。要验证结果等价，还要在同一块板上测量，见[第 13 章](13-pmu-compat.md)。
 
 ## 10. 为什么明明保存了训练参数，重启还在打印四轮训练？
 
-V0.601 保存 80 字节，Boot0 传递完整的 2 KiB Bootparam，后续 BSP U-Boot 按请求写入介质。两组 A7A 的[离线回放](evidence/bootparam.txt)中，命中缓存仍启动四轮 PMU。每一轮都把 72 个 PHY 标记重新写入，只有 P0 使用保存的 MR 标记。第 2 组保留了 MR15 回读值，但 TPR10 bit 31 使它在 P0 重复使用 MR14。仅看启动次数、成功码或缓存区存在数据，无法确认使用了哪些结果。[第 14 章](14-bootparam.md#debug)列出校验失败、写入失败和训练失败的区分方法。
+V0.601 保存 80 字节，Boot0 传递完整的 2 KiB Bootparam，后续 BSP U-Boot 按请求写入介质。两组 A7A 的[离线回放](../evidence/bootparam.txt)中，命中缓存仍启动四轮 PMU。每一轮都把 72 个 PHY 标记重新写入，只有 P0 使用保存的 MR 标记。第 2 组保留了 MR15 回读值，但 TPR10 bit 31 使它在 P0 重复使用 MR14。仅看启动次数、成功码或缓存区存在数据，无法确认使用了哪些结果。[第 14 章](14-bootparam.md#debug)列出校验失败、写入失败和训练失败的区分方法。

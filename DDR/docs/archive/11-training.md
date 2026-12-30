@@ -1,4 +1,4 @@
-[目录](README.md) · [U-Boot 版本边界](07-uboot.md) · [32 项与训练](10-parameters.md#training) · [问题索引](12-discussion.md) · [English](en/power-and-training.md)
+[目录](../README.md) · [U-Boot 版本边界](07-uboot.md) · [32 项与训练](10-parameters.md#training) · [问题索引](12-discussion.md) · [English](en/power-and-training.md)
 
 # 11 社区 U-Boot 怎样给 A733 的 LPDDR5 做训练？
 
@@ -62,7 +62,7 @@ ARM / SPL                                    Synopsys DDR PHY
 | PHY 初值 | `TPR6=0x3514`，取 `[14:8]` 得 `0x35` | 直接将 `0x35` 写入同一组 156 个地址 |
 | 频点 | `dram_clk=2400`，该组依次启动 P1、P2、P3、P0 | [默认 1800](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/Kconfig#L777)，对应 3600 MT/s。每次 `mctl_phy_init()` 启动一次 PMU |
 
-**[156 个地址逐一核对](evidence/tpr6.csv)**，可用[训练脚本](08-replay.md#training)重跑。按[社区写表循环](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L289)展开 [AC 和逐线项](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733_tables.h#L204)及 [DBYTE 项](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733_tables.h#L259)，得到 `4×2 + 4×4×9 + 1×4 = 156` 个不同地址。在 [PRO3 主组和 A7A 第 0、1、2、3、7 组的 V0.601 ARM 回放](evidence/training-paths.csv)中，单改 `TPR6 0x3514 → 0x3414`，写值变化的地址集合与这 156 个地址完全相同。
+**[156 个地址逐一核对](../evidence/tpr6.csv)**，可用[训练脚本](08-replay.md#training)重跑。按[社区写表循环](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L289)展开 [AC 和逐线项](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733_tables.h#L204)及 [DBYTE 项](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733_tables.h#L259)，得到 `4×2 + 4×4×9 + 1×4 = 156` 个不同地址。在 [PRO3 主组和 A7A 第 0、1、2、3、7 组的 V0.601 ARM 回放](../evidence/training-paths.csv)中，单改 `TPR6 0x3514 → 0x3414`，写值变化的地址集合与这 156 个地址完全相同。
 
 其中第 208、209 行展开的 `2×4×9 = 72` 个地址，恰好就是 [第 10 章第 8 节](10-parameters.md#training)里全志保存函数读取的那一组。这个对照确认了初值如何对应，无法证明两份固件会把这 72 个值调成相同结果。
 

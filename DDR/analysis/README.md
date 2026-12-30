@@ -120,7 +120,7 @@ DWC [LPDDR 序列](../references/ddr54.md#dwc-ddrctl-cinit-lpddr-sequences) 第 
 
 ## 7. 复核和重跑
 
-从 `DDR/` 按[复现指南](../docs/08-replay.md)准备输入并运行 `python -B docs/tools/check.py --history`。寄存器名和定位行号取自[历史注释](../references/observed.csv)。脚本在独立临时目录重建报告。
+从 `DDR/` 按[复现指南](../docs/archive/08-replay.md)准备输入并运行 `python -B docs/tools/check.py --history`。寄存器名和定位行号取自[历史注释](../references/observed.csv)。脚本在独立临时目录重建报告。
 
 - [verify.py](verify.py) 做静态匹配和已定位分支核验。[trace.py](trace.py) 将原始对象与最小桩函数、libgcc 链接到临时地址，只在 Unicorn 中执行 ARM 代码。延时与外部电源调用不施加真实效果。模拟 PLL 锁定、队列清空、SWSTAT 应答、DFISTAT、正常模式、MR 完成和 PMU 邮箱。其余 MMIO 使用初始为零的内存回读，不能代表硬件复位值。没有执行 ARC 指令、真实 MR 读取、信号训练或板上压力测试。
 - [lp5_calls.csv](lp5_calls.csv) 是函数入口寄存器快照，未使用的参数寄存器可能含旧值。[lp5_mmio.csv](lp5_mmio.csv) 保留控制器、SoC、PHY 邮箱和关键反馈访问，按 `seq` 排序，`fn_offset` 是 Thumb 函数内偏移，`simulated_input` 标记人工应答。大量 PHY 写入按函数和最近频点汇总到 [lp5_phy.csv](lp5_phy.csv)。`last_pstate` 只代表最近进入的 PHY 频点。固定 LP4、自动扫描和另一版库对应 `lp4_fixed_*`、`lp4_scan_*`、`radxa_*`。

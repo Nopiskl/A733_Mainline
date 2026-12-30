@@ -1,4 +1,4 @@
-[目录](README.md) · [供电与固件版本](09-power.md) · [社区训练](11-training.md) · [问题索引](12-discussion.md) · [English](en/power-and-training.md)
+[目录](../README.md) · [供电与固件版本](09-power.md) · [社区训练](11-training.md) · [问题索引](12-discussion.md) · [English](en/power-and-training.md)
 
 # 10 V0.601 的 32 项输入，哪些固定，哪些可调？
 
@@ -19,14 +19,14 @@
 
 ## 1. 哪些被读取，哪些被忽略？
 
-[LPDDR5 逐组回放结果](evidence/training-paths.csv)列出读过的词数、跳过和写入的字段。以下各组均有 7 个共同未读项。把它们与所在行的额外未读项合并，就是该组跳过的全部字段。其余字段至少读过一次。
+[LPDDR5 逐组回放结果](../evidence/training-paths.csv)列出读过的词数、跳过和写入的字段。以下各组均有 7 个共同未读项。把它们与所在行的额外未读项合并，就是该组跳过的全部字段。其余字段至少读过一次。
 
 **共同未读**　`dram_para0`、`dram_mr0`、`dram_mr5`、`dram_mr6`、`dram_tpr11`、`dram_tpr12`、`dram_tpr14`。
 
 | 实际送给 V0.601 的参数组 | 频点 | 共同未读项以外，还跳过了哪些 | 读 / 未读 |
 | --- | --- | --- | --- |
 | [A7A 第 0、1、2、3、7 组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7a/sys_config.fex#L122)及 [PRO3 主组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/pro3/sys_config.fex#L118)，LPDDR5 | 多频 | MR4 | 24 / 8 |
-| [Rayson 候选表](../work/RS1G32LO5D2FDB-31BT.fex)，LPDDR5 | 单频 | MR4、TPR2 | 23 / 9 |
+| [Rayson 候选表](../../work/RS1G32LO5D2FDB-31BT.fex)，LPDDR5 | 单频 | MR4、TPR2 | 23 / 9 |
 | [PERF1 主组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/perf1/sys_config.fex#L121)，LPDDR5 | 单频 | MR4、TPR2、**MR14** | 22 / 10 |
 | [A7Z 主组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7z/sys_config.fex#L121)，LPDDR4 系列，跳过自动扫描 | 多频 | TPR0 | 24 / 8 |
 | [EVB1 主组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/evb1/sys_config.fex#L121)及 [PRO3 第 1 组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/pro3/sys_config.fex#L152)，LPDDR4 系列 | 单频 | TPR0、TPR2 | 23 / 9 |
@@ -52,17 +52,17 @@
 | 6 | `dram_para1` | 读，几何与地址映射 | `[3:0]` 等效列位数，`[11:4]` 行位数，`[13:12]` Bank 位数，`[15:14]` Bank Group 位数。`0xa10a` 对应列 10、行 16、BA 2、BG 2。其余不变，少一行地址位，计算容量减半 |
 | 7 | `dram_para2` | 读，可回写 | 在当前消息中 bit 0 置 1 时 CH0 宽度为 16，清零时为 32。bit 12 在样本中为 0 表示单 Rank，为 1 表示双 Rank。bit 31 置 1 时直接取 `[30:16]` 为 MiB。正常计算时库将容量填回高半字 |
 
-**读写方向决定该调哪一端。** SoC 读数据，颗粒通过 MR3 选驱动，SoC 通过 `dx_odt` 选端接。SoC 写数据，SoC 通过 `dx_dri` 选驱动，颗粒通过 MR11 选端接、MR14/15 选接收阈值。命令地址线则看 `ca_dri`、MR11、MR12、MR17。[96 次 PHY 逐位实验](evidence/phy-bits.csv)确认两项 DX 的有效掩码为 `0x0f0f0f0f`，CA 为 `0xff030f0f`。这些是编码，尚未得到 SoC 侧的欧姆换算和 CA 五组各自的具体引脚。
+**读写方向决定该调哪一端。** SoC 读数据，颗粒通过 MR3 选驱动，SoC 通过 `dx_odt` 选端接。SoC 写数据，SoC 通过 `dx_dri` 选驱动，颗粒通过 MR11 选端接、MR14/15 选接收阈值。命令地址线则看 `ca_dri`、MR11、MR12、MR17。[96 次 PHY 逐位实验](../evidence/phy-bits.csv)确认两项 DX 的有效掩码为 `0x0f0f0f0f`，CA 为 `0xff030f0f`。这些是编码，尚未得到 SoC 侧的欧姆换算和 CA 五组各自的具体引脚。
 
 **容量举例。** Rayson 候选的 `para1=0xa10a`、`para2=1`、`tpr13=0x61` 返回 4096 MiB，`para2` 回写成 `0x10000001`。只改为双 Rank 输入 `0x1001` 时返回 8192 MiB。强制指定容量只会改变软件报告，无法增加物理容量。自动扫描开启时还要检查探测后的参数。
 
-本次还单独区分了 BA 和 BG。只把 EVB1 的 `para1` 从 `0x310a` 改为 `0x210a`，`ADDRMAP3` 中 BANK_B2 变为未映射。只把 Rayson 的 `0xa10a` 改为 `0x610a`，`ADDRMAP4` 中 BG_B1 变为未映射。对应位名见 [DWC 寄存器定义](../references/ddr54.md#addrmap)。这些是离线对照值。
+本次还单独区分了 BA 和 BG。只把 EVB1 的 `para1` 从 `0x310a` 改为 `0x210a`，`ADDRMAP3` 中 BANK_B2 变为未映射。只把 Rayson 的 `0xa10a` 改为 `0x610a`，`ADDRMAP4` 中 BG_B1 变为未映射。对应位名见 [DWC 寄存器定义](../../references/ddr54.md#addrmap)。这些是离线对照值。
 
 <a id="mr"></a>
 
 ## 3. LPDDR5 的 14 个 MR 输入
 
-下表第二列是**表里的输入**，最后一列是 **ARM 交给 PHY 的训练初值**。MR 位定义参考 [JESD209-5C 第 6.3.1 节，表 62～109](https://studylib.net/doc/28318785/jedec-jesd209-5c%EF%BC%9A2023-low-power-double-data-rate-5-lpddr5-)。消息如何生成取自 V0.601 的 [F_loadDMEM 及相关函数](../analysis/aw601_match.csv#L46)。示例使用 PRO3 主组，最后一列均为十六进制。除特别说明外按单字节 MR 编码解释。
+下表第二列是**表里的输入**，最后一列是 **ARM 交给 PHY 的训练初值**。MR 位定义参考 [JESD209-5C 第 6.3.1 节，表 62～109](https://studylib.net/doc/28318785/jedec-jesd209-5c%EF%BC%9A2023-low-power-double-data-rate-5-lpddr5-)。消息如何生成取自 V0.601 的 [F_loadDMEM 及相关函数](../../analysis/aw601_match.csv#L46)。示例使用 PRO3 主组，最后一列均为十六进制。除特别说明外按单字节 MR 编码解释。
 
 | 序号 | FEX 字段 | 读取与限制 | 能改变的功能 | PRO3 输入 → 消息 |
 | ---: | --- | --- | --- | --- |
@@ -88,7 +88,7 @@
 3. **供电模式与调压分开。** 改 `MR13[7]` 只改变送向颗粒的模式信息。[A7A 对照](12-discussion.md#shared)中改成 `0x80` 后，ELDO1 请求仍为 1080 mV。实际调压看 TPR0、TPR3。
 4. **填 MR 时别把高字节当成独立参数。** 这版 LPDDR5 代码拼消息时会读取半字并移位合并。离线把 MR3 从 `0x0006` 改为 `0x0106`，四个消息字节从 `06 06 06 06` 变成 `06 07 06 07`。这只是拼接行为，不能据此推断四个槽分别对应哪一颗 die。
 
-**没有独立 FEX 项的 MR。** [训练消息摘录](evidence/dmem.csv)中，MR15 可跟随 MR14。MR10、18、19、20、28 在所测 LPDDR5 分支由库分别填入 `0x54`、`0x1c`、`0x10`、`0x02`、`0x04`。特别是 MR19 的低四位为 0，表示高速核心工作点和 0.5 V 的 VDDQ 模式。改变 TPR3 的 PMIC 请求没有重算这组编码。
+**没有独立 FEX 项的 MR。** [训练消息摘录](../evidence/dmem.csv)中，MR15 可跟随 MR14。MR10、18、19、20、28 在所测 LPDDR5 分支由库分别填入 `0x54`、`0x1c`、`0x10`、`0x02`、`0x04`。特别是 MR19 的低四位为 0，表示高速核心工作点和 0.5 V 的 VDDQ 模式。改变 TPR3 的 PMIC 请求没有重算这组编码。
 
 <a id="tpr"></a>
 
@@ -132,7 +132,7 @@ TPR 是全志库的参数字，和同号 MR 没有对应关系。以 LPDDR5 为�
 | `[30]` | 保存完成后是否保留 bit 29 | 0 时清除 bit 29，`0x325f0000 → 0x125f0000`。1 时保留，`0x725f0000` 不变。仅改 RAM 里的参数副本 |
 | `[31]` | 影响控制器定时、训练消息及 PHY 初始化程序 | PRO3 只将该字从 `0x325f0000` 改为 `0xb25f0000`，消息 `+0x1c` 从 0 变成 `0x0f`，CH0/F0 的 `DFITMG0` 从 `0x032f0217` 变成 `0x03330217`。还影响扩展区 Vref 的复制方式。完整模式名称待确认 |
 
-[Synopsys CINIT 对训练步骤的注释](../references/ddr54.md#dwc-cinit-phyinit-setuserinput-lpddr54)可辅助理解 `0x121f`。其中掩码 bit 0～4 依次对应设备初始化、写校准、读门控、一维读训练、一维写训练，bit 9 和 12 对应最大读延迟、命令地址训练。**这是原厂代码中 LPDDR4 1D 的说明。** A733 常用的 LPDDR5 掩码 `0x125f` 还多了 bit 6，即 `TPR10[22]`。目前只确认该位被送到固件，不能把另一版固件的步骤名称直接套上去。
+[Synopsys CINIT 对训练步骤的注释](../../references/ddr54.md#dwc-cinit-phyinit-setuserinput-lpddr54)可辅助理解 `0x121f`。其中掩码 bit 0～4 依次对应设备初始化、写校准、读门控、一维读训练、一维写训练，bit 9 和 12 对应最大读延迟、命令地址训练。**这是原厂代码中 LPDDR4 1D 的说明。** A733 常用的 LPDDR5 掩码 `0x125f` 还多了 bit 6，即 `TPR10[22]`。目前只确认该位被送到固件，不能把另一版固件的步骤名称直接套上去。
 
 ### TPR2、TPR13 与频点、通道、容量
 
@@ -145,13 +145,13 @@ TPR 是全志库的参数字，和同号 MR 没有对应关系。以 LPDDR5 为�
 | `[14]`、`[15]` | 仅自动扫描时有意义 | bit 14 为 1 时跳过 Rank 和位宽探测，仍做容量扫描。bit 15 为 0 时，扫描成功后库将 `0x6003` 对应的位写为 1，并恢复原多频选择 |
 | `[18:16]` | 6、12 GiB 等容量与地址映射 | 普通自动计算容量的样本中，非零会触发 3/4 处理。PRO3 主组单独置位 16、17、18 均返回 6144 MiB，但 CH0 的 `ADDRMAP1` 分别为写 `0x3f16`、未见写入、写 `0x3f18`，三个位不能互换 |
 
-在多频路径，`TPR2` 的分频码按 `(TPR2 >> (8 × P)) & 0x1f` 提取，打印频率按 `4 × dram_clk ÷ (分频码 + 1)` 取整数。PRO3 的 `dram_clk=2400` 和 `TPR2=0x170b0703` 给 P0～P3 分别选 2400、1200、800、400 MHz。实际训练顺序为 P1 → P2 → P3 → P0。[训练消息的数据率字段](../analysis/dmem_deltas.csv#L3)另有 1600 MT/s 下限，400 和 800 MHz 两轮会看到相同的 1600。
+在多频路径，`TPR2` 的分频码按 `(TPR2 >> (8 × P)) & 0x1f` 提取，打印频率按 `4 × dram_clk ÷ (分频码 + 1)` 取整数。PRO3 的 `dram_clk=2400` 和 `TPR2=0x170b0703` 给 P0～P3 分别选 2400、1200、800、400 MHz。实际训练顺序为 P1 → P2 → P3 → P0。[训练消息的数据率字段](../../analysis/dmem_deltas.csv#L3)另有 1600 MT/s 下限，400 和 800 MHz 两轮会看到相同的 1600。
 
 <a id="mr14"></a>
 
 ## 5. 改了 MR14，哪一轮训练会用？
 
-用 PRO3 主组做四组对照，保留 `dram_mr14=0x34`。为了识别数据来源，事先给 RAM 扩展区 `buf+0xc8…0xcf` 填入可辨认的测试字节 `31 32 33 34 41 42 43 44`。这些字节只用于追踪代码。可直接对照[四轮消息和保存调用](evidence/training-mr14.csv)，前四行固定 `TPR10[31]=0`，最后一行单独置位。
+用 PRO3 主组做四组对照，保留 `dram_mr14=0x34`。为了识别数据来源，事先给 RAM 扩展区 `buf+0xc8…0xcf` 填入可辨认的测试字节 `31 32 33 34 41 42 43 44`。这些字节只用于追踪代码。可直接对照[四轮消息和保存调用](../evidence/training-mr14.csv)，前四行固定 `TPR10[31]=0`，最后一行单独置位。
 
 | TPR1[31] | TPR10[29] | P1、P2、P3 的 MR14/15 | P0 的 MR14/15 | 成功后调用保存函数 |
 | ---: | ---: | --- | --- | --- |
@@ -162,7 +162,7 @@ TPR 是全志库的参数字，和同号 MR 没有对应关系。以 LPDDR5 为�
 
 - 第二行中，ARM 装载消息时跳过了这一段 MR14/15 填充，模拟消息保留零值。即使给扩展区填入标记，这一段也没变。**不能由此推出颗粒最终使用零参考电压**，也不能把其他 PHY 寄存器取用了历史数据等同于这里取用了历史 Vref。
 - 最后一行若再置 `TPR10[31]=1`，P0 会将前四个标记复制两遍，即 `31 32 33 34 31 32 33 34`。单频只有 P0，所以同一组合下单频可以完全跳过 MR14 表项。
-- 第一行保存结果时，库把 72 个 PHY 值的低 7 位打包进 `buf+0x80…0xc7`。随后[向两个通道写 MR16](../analysis/lp5_calls.csv#L358) 为 `0x05`，读取 MR14、MR15 并存入 `+0xc8` 和 `+0xcc`，再写 MR16 为 `0x04`。即使把 FEX 的 MR16 改为 `0x42`，这两个写命令仍然固定。这里验证的是本阶段调用参数。
+- 第一行保存结果时，库把 72 个 PHY 值的低 7 位打包进 `buf+0x80…0xc7`。随后[向两个通道写 MR16](../../analysis/lp5_calls.csv#L358) 为 `0x05`，读取 MR14、MR15 并存入 `+0xc8` 和 `+0xcc`，再写 MR16 为 `0x04`。即使把 FEX 的 MR16 改为 `0x42`，这两个写命令仍然固定。这里验证的是本阶段调用参数。
 
 <a id="lp4"></a>
 
@@ -176,23 +176,23 @@ TPR 是全志库的参数字，和同号 MR 没有对应关系。以 LPDDR5 为�
 | MR2 | 读，**低 7 位强制为 `0x3f`** | 读延迟、写延迟、写延迟组都无法从表中调整。唯一保留的 bit 7 控制写校准，不能用它调延迟 |
 | MR3、MR4 | 两项都读 | MR3 的驱动编码在 `[5:3]`，还含上拉校准、写后导和 DBI。MR4 有温度偏移和刷新状态等字段。EVB1 只改 `MR4 0x03 → 0x23`，四个消息字节都变化，低 3 位的刷新状态仍属只读 |
 | MR11、MR12、MR14 | 读，MR14 有条件 | MR11 的 `[2:0]` 和 `[6:4]` 分别选 DQ、CA 端接。MR12、14 分别调 CA、DQ 参考电压，`[6]` 选范围，`[5:0]` 选档。编码与 LPDDR5 不同 |
-| MR13 | 读，训练后另写常量 | `[7:6]` 控制工作点，低位涉及训练、Vref、刷新与数据掩码。[保存时](../analysis/lp4_fixed_calls.csv#L331)写 `0xc8`、读 MR14、再写 `0x80`。表中初值改动不会改变这两次写入 |
+| MR13 | 读，训练后另写常量 | `[7:6]` 控制工作点，低位涉及训练、Vref、刷新与数据掩码。[保存时](../../analysis/lp4_fixed_calls.csv#L331)写 `0xc8`、读 MR14、再写 `0x80`。表中初值改动不会改变这两次写入 |
 | MR16、MR17、MR22 | 都读，均可改变训练消息 | MR16、17 是局部阵列自刷新的 Bank、段掩码，影响自刷新保留范围。MR22 是 SoC 端接标定及 CK、CS、CA 端接控制。不能沿用 LPDDR5 的工作点和链路 ECC 解释 |
 | TPR0、TPR3 | TPR0 **未读**，TPR3 读 | 第一条电源取 `TPR3[7:0] × 10 mV`，零回退到 1100 mV。`[21]` 为 0 或 1 时第二路分别为 600 或 800 mV。`[20]` 选 DCDC7/DCDC6 或 DCDC8/ELDO1。`[19:16]` 还影响地址和数据线映射，不能照搬 LPDDR5 的 `0x3200` |
 | TPR6、TPR1、TPR10 | 读，MR14 的来源不同 | LPDDR4 取 `TPR6[6:0]`。`TPR10[29]=1` 时直接用表中 MR14。清零时若 `TPR1[31]=0`，入口先用 TPR6 和 MR14 填扩展区，仍会读 MR14。若 `TPR1[31]=1`，则可跳过 MR14 输入，使用已有扩展区 |
 | TPR10 的训练掩码 | 读，清零后回填默认值 | A7Z 清掉 `[28:16]` 后，第一轮消息为 `0x031f`，参数区却回写 `0x021f`。后三轮读到的都是 `0x021f` |
 
-[A7Z 的控制器写入记录](../analysis/lp4_fixed_mmio.csv#L275)还能直接对照四对值。`INITMR0～3` 的高、低半字依次装 MR1/MR2、MR3/MR13、MR11/MR12、MR22/MR14。MR4、16、17 的改动在 PHY 消息里可见，单看这四个寄存器会漏掉它们。
+[A7Z 的控制器写入记录](../../analysis/lp4_fixed_mmio.csv#L275)还能直接对照四对值。`INITMR0～3` 的高、低半字依次装 MR1/MR2、MR3/MR13、MR11/MR12、MR22/MR14。MR4、16、17 的改动在 PHY 消息里可见，单看这四个寄存器会漏掉它们。
 
 <a id="evidence"></a>
 
 ## 7. 怎样复核“改了没生效”？
 
-1. **先核对入口参数。** [Boot0 选参回放](../analysis/bsp_boot0/parameter_source.csv)中，头部选中了第 2 组，有效的旧 Bootparam 仍可让实际参数变成第 1 组。
-2. **再查读点和改写。** [单频读取点](evidence/reads.csv)、[逐项改值记录](evidence/changes.csv)、[多频输入与回写](../analysis/params.csv)分别回答有没有读、改了影响哪里、返回时还剩什么值。
+1. **先核对入口参数。** [Boot0 选参回放](../../analysis/bsp_boot0/parameter_source.csv)中，头部选中了第 2 组，有效的旧 Bootparam 仍可让实际参数变成第 1 组。
+2. **再查读点和改写。** [单频读取点](../evidence/reads.csv)、[逐项改值记录](../evidence/changes.csv)、[多频输入与回写](../../analysis/params.csv)分别回答有没有读、改了影响哪里、返回时还剩什么值。
 3. **最后对照对应阶段。** 电源看 PMIC 请求和编码，地址看控制器 `ADDRMAP`，训练看每次启动前的消息，保存看后续 MR 写命令。返回容量相同不能证明其他设置相同。
 
-**本表的验证范围。** 使用 [AW2501 的 V0.601 libdram](https://gitlab.com/tina5.0_aiot/lichee/dramlib/-/blob/35e84c835b26f8d933e50299869657365e996363/sun60iw2p1/spl_libdram/libdram) 和[普通 SD Boot0 函数匹配记录](../analysis/aw601_match.csv)。本次在[已有回放程序](../analysis/trace.py)上监视 32 个参数槽，补测上面的板型、MR14 条件组合与地址映射。A7Z 沿用 [lp4_fixed](../analysis/cases.csv#L4) 的做法，只将原表 TPR13 从 `0x64` 改成 `0x65` 以跳过自动扫描。
+**本表的验证范围。** 使用 [AW2501 的 V0.601 libdram](https://gitlab.com/tina5.0_aiot/lichee/dramlib/-/blob/35e84c835b26f8d933e50299869657365e996363/sun60iw2p1/spl_libdram/libdram) 和[普通 SD Boot0 函数匹配记录](../../analysis/aw601_match.csv)。本次在[已有回放程序](../../analysis/trace.py)上监视 32 个参数槽，补测上面的板型、MR14 条件组合与地址映射。A7Z 沿用 [lp4_fixed](../../analysis/cases.csv#L4) 的做法，只将原表 TPR13 从 `0x64` 改成 `0x65` 以跳过自动扫描。
 
 以下 52 次扰动和 LPDDR4 对照是独立实验记录，新增的训练脚本只复核 LPDDR5 的读取、TPR6 和保存复用路径。
 
@@ -219,10 +219,10 @@ TPR 是全志库的参数字，和同号 MR 没有对应关系。以 LPDDR5 为�
 
 ### 怎样确认结果去了哪里？
 
-[复现步骤](08-replay.md#training)和[逐地址对照](evidence/tpr6.csv)覆盖以下结果。`training.py` 使用固定版本 ARM 库，逐次向 PHY 读操作注入 `0x81…0xc8`，检查低七位 `1…72` 的保存位置和恢复目标。MR14、MR15 使用第 5 节的独立标记。原始记录曾使用 `58…5f` 测试消息来源，本章统一使用可复现脚本注入的两组标记。
+[复现步骤](08-replay.md#training)和[逐地址对照](../evidence/tpr6.csv)覆盖以下结果。`training.py` 使用固定版本 ARM 库，逐次向 PHY 读操作注入 `0x81…0xc8`，检查低七位 `1…72` 的保存位置和恢复目标。MR14、MR15 使用第 5 节的独立标记。原始记录曾使用 `58…5f` 测试消息来源，本章统一使用可复现脚本注入的两组标记。
 
 1. **核对地址。** 对上述六组配置分别只改 `TPR6 0x3514 → 0x3414`。每组都有 156 个 PHY 寄存器的写值变化。`save_phy_2d_training_result` 读取的 72 个 PHY 地址全部落在这 156 个之内。其余地址不能据此算作训练结果。
-2. **跟踪保存和复用。** 在 PRO3 回放中，给这 72 次读取和 [MR14、MR15 的 8 次读取](../analysis/lp5_calls.csv#L360)分别注入可识别的标记。库把前者的低 7 位存入 RAM 的 `buf+0x80…0xc7`，后者存入 `buf+0xc8…0xcf`。在下次模拟调用中手动保留扩展区，切换到[第 5 节](#mr14)的 `TPR1[31]=1`、`TPR10[29]=0` 分支后，72 个 PHY 标记均回到对应 PHY 寄存器的低 7 位。P0 的 MR14/15 消息取到全部 8 个标记，P1～P3 仍用表中的 `0x34`。
-3. **对照原表。** 在这六组原始配置的 32 个输入槽中，ARM 只写过 PARA2、MR1、MR2、TPR10，分别涉及容量、时序置位和保存标志。MR12、MR14、TPR6 的输入槽保持原值。另有训练反馈直接影响控制器寄存器，例如[注入模拟反馈](../analysis/feedback.csv#L2)后，`RANKTMG0` 的跨 Rank 读间隔字段从 11 变为 15。
+2. **跟踪保存和复用。** 在 PRO3 回放中，给这 72 次读取和 [MR14、MR15 的 8 次读取](../../analysis/lp5_calls.csv#L360)分别注入可识别的标记。库把前者的低 7 位存入 RAM 的 `buf+0x80…0xc7`，后者存入 `buf+0xc8…0xcf`。在下次模拟调用中手动保留扩展区，切换到[第 5 节](#mr14)的 `TPR1[31]=1`、`TPR10[29]=0` 分支后，72 个 PHY 标记均回到对应 PHY 寄存器的低 7 位。P0 的 MR14/15 消息取到全部 8 个标记，P1～P3 仍用表中的 `0x34`。
+3. **对照原表。** 在这六组原始配置的 32 个输入槽中，ARM 只写过 PARA2、MR1、MR2、TPR10，分别涉及容量、时序置位和保存标志。MR12、MR14、TPR6 的输入槽保持原值。另有训练反馈直接影响控制器寄存器，例如[注入模拟反馈](../../analysis/feedback.csv#L2)后，`RANKTMG0` 的跨 Rank 读间隔字段从 11 变为 15。
 
 **这些回放验证了 ARM 如何传入、保存和复用数据。** 模拟器代替 PHY 返回成功，标记值是人为注入的。真实固件是否调整了某个值、能从多偏的初值恢复，以及最终工作裕量，都需要实板测量。适配新颗粒时，先核对供电、线序、组织和协议，再从相近板型已验证的电气配置起步，最后做冷启动、变频和温度压力测试。
