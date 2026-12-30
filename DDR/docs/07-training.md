@@ -86,9 +86,39 @@ void save_phy_2d_training_result(dram_para_t *p)
 
 每个 lane 先读第一组的 4 个 DBYTE，再读第二组的 4 个 DBYTE。打包时两组分别连续存放。第一条线上的 `0x0a92009c` 和 `0x0a92009e` 只隔两个字节，但回读后分别放在 `p+0x80` 和 `p+0xa4`，相隔 36 字节。MR14 的四个值依次对应 CH0/R0、CH0/R1、CH1/R0、CH1/R1，MR15 也是同一顺序。没有看到把四个频点各存一份，也没有证据能把每个七位码直接换算成电压或时间。
 
+### 怎么证明这一格真的来自这一根线？
+
+如果模拟器里所有寄存器都读回 `0x35`，即使把两组的存储顺序写反了，比较结果也全一样。所以[第一次实验](tools/training.py)专门给每次读取的值加了编号，最高位还特意置了 1。按读的先后次序，前八个值是 `81 82 83 84 85 86 87 88`。如果函数只是拷贝就会保留最高位，如果只取低七位，保存区里就会出现 `01 02 03 04 05 06 07 08`，但它们未必挨着存。
+
+| 读到哪个地址 | 在第几次读到 | 注入的半字 | 在参数区的实际落点 |
+| --- | ---: | --- | --- |
+| `0x0a92009c`，DBYTE0 的 lane 0，第一组 | 1 | `0081` | `p+0x80` 得 `01` |
+| `0x0a92209c`，DBYTE1 的 lane 0，第一组 | 2 | `0082` | `p+0x81` 得 `02` |
+| `0x0a92009e`，DBYTE0 的 lane 0，第二组 | 5 | `0085` | `p+0xa4` 得 `05` |
+| `0x0a92029c`，DBYTE0 的 lane 1，第一组 | 9 | `0089` | `p+0x84` 得 `09` |
+
+这就是[逐地址表](evidence/tpr6.csv)里编号 5 跑到编号 9 后面的原因。再看紧挨着的 `0x0a9200a0` 和 `0x0a9200a2`，TPR6 变化时这两处也会跟着变，保存时却完全没有读。至此才有依据把“受 TPR6 控制的 156 个地址”和“下次会恢复的 72 个地址”分开。这里的 lane 指 PHY 内部位置，具体对应封装上哪一个 DQ，还受引脚重排影响。
+
+后文两次启动的实验换了一种编号方式，直接按期望的**存储顺序**分配 `01…48`，方便比较整块数据。因此 `p+0xa4` 在第一次逐次编号的实验里是 `05`，在后面的整块实验里是 `25`。两者验证的是同一套排列。
+
 ## U-Boot 头部只有 32 个字，另外的 80 字节去哪了？
 
 Boot0 传递了两份长度不同的数据。[公开的 update_uboot_info](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L148)有相应的代码，完整块的传递受编译条件控制。普通 SD 的实际镜像中，两次传递都能找到。
+
+先看 [nboot/main/boot0_main.c 中相邻的几行](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L158-L168)，这里摘出进入 U-Boot 的分支。
+
+```c
+#ifdef CFG_SUNXI_BOOT_PARAM
+    sunxi_bootparam_format_and_transfer(
+        (void *)(uboot_base + SUNXI_BOOTPARAM_OFFSET));
+#endif
+    header->boot_data.boot_package_size = toc1_head->valid_len;
+    header->boot_data.dram_scan_size = dram_size;
+    memcpy((void *)header->boot_data.dram_para,
+           (void *)sunxi_bootparam_get_dram_buf(), 32 * sizeof(int));
+```
+
+最后那次 `memcpy` 确实到 `p+0x7f` 就结束了。前面那次传递只显式传了目的地址，单看调用行看不出拷贝长度。回到普通 SD，分别跟两次复制的来源、目的和长度，才知道额外 80 字节走的是第一条路。
 
 | Boot0 文件偏移 | 数据去向 |
 | --- | --- |
@@ -122,6 +152,33 @@ int sunxi_bootparam_down(void)
 
 [介质分发](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/sunxi_flash.c#L117-L120)进入 [MMC 回调](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/mmc/sdmmc.c#L126-L141)，重新计算校验和并调用 `block_write`。根据[参数区基准](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/mmc/mmc_def.h#L42)和[分区映射](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/sunxi_flashmap.c#L72-L75)，该 SD 布局起点为 `24504 - 8 = 24496`，共四个 512 字节扇区。下一次 Boot0 读出的 LBA 恰好为 24496 到 24499。这条路径更新独立 Bootparam 区，原 FEX 和 Boot0 镜像头都保持原样。
 
+### 把刚才的第一个字节一直跟到 SD 上
+
+沿用普通 SD 的加载地址和 A7A 的 U-Boot 基址。下面跟的是 `0x0a92009c` 回读出来的那个字节。先把它在 Bootparam 里的位置算出来，`0x400 + 0x80 = 0x480`。以后每次搬运整块，这个相对位置都不需要变。
+
+| 到了哪一步 | 这一字节的位置 |
+| --- | --- |
+| Boot0 在 SRAM 里保存 | `0x82ca8 + 0x480 = 0x83128`，等于 `0x830a8 + 0x80` |
+| 交给尚未重定位的 U-Boot | `0x4a1ff000 + 0x480 = 0x4a1ff480` |
+| U-Boot 完成保留 | `(uint8_t *)gd->boot_param + 0x480`，此时不应再假定指针等于上一行的基址 |
+| 写到 SD 介质 | `24496 × 512 + 0x480 = 0xbf6480`，即 LBA 24498 内的 `+0x80` |
+| 下次从 SD 装回 | `((uint8_t *)bp->ddr_info)[0x80]`，恢复阶段再写回 `0x0a92009c` |
+
+容易算错的地方是拿 `24496` 直接加 `0x80`，前者单位是扇区，后者单位是字节。前面还隔着 `0x400` 字节的其他 Bootparam 内容。按同样方法，第二组开头在 `0xbf64a4`，MR14 在 `0xbf64c8`，MR15 在 `0xbf64cc`。这些都是所查 SD 布局相对于整张卡开头的位置。这里仅用内存数组模拟介质。
+
+再对一下 [MMC 回调的关键判断](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/mmc/sdmmc.c#L126-L141)，简化变量名后就是
+
+```c
+bp->header.check_sum = sunxi_generate_checksum(
+    bp, sizeof(typedef_sunxi_boot_param), 1, bp->header.check_sum);
+if (!dev->block_write(dev, sunxi_flashmap_offset(FLASHMAP_SDMMC, BOOT_PARAM_COMMON),
+                      BOOT_PARAM_SIZE / 512, bp))
+    return -1;
+return 0;
+```
+
+这里以写入块数为零判断失败，代码里没看到把实际返回块数同 4 做相等比较。再往外一层，`sunxi_bootparam_down` 调用了下载接口后直接返回 0。于是要区分三件事，进入过更新分支、介质实际写完四扇区、下一次校验成功并采用内容。前两步都有可能只看到上层的成功返回。下面的实验把模拟写入结果重新喂给 Boot0，才能把第三步也算进去。
+
 <a id="reuse"></a>
 
 ## 第二次启动还在训练吗？
@@ -143,6 +200,14 @@ int sunxi_bootparam_down(void)
 两次的 `SequenceCtrl` 都是 `0x125f`。但 DMEM 的 `+0xce` 从首次的 `1、1、1、0` 变为全 1。[社区固件](08-pmu.md)会用这个字节改变部分检查。由此可见，U-Boot 注释里所谓“不训练”不能理解为不再启动 PMU。原厂 ARC 省去了哪些步骤、节省多少时间，单凭 ARM 端记录还无法回答。
 
 几个反例也说明了复用的边界。只置 `TPR10[30]`，上次仍能保存，但下次用的仍是表中初值。校验和、Boot0 标识或芯片标识不符时会退回头部参数。缓存有效而第一轮训练失败时，这次 `init_DRAM` 直接返回 0。模拟写卡失败时，外层函数仍可能返回 0，所以进入写回函数也不保证下次一定能读到新数据。
+
+### 一张卡第二次启动时，如何区分复用了数据和重新保存了数据？
+
+看[连续两次的写入统计](evidence/bootparam.txt)最容易。第一次每个频点对跟踪的 72 个地址各写一次，第二次每个频点一共写 144 次。这里次数增多反而说明旧结果进来了，先给每个位置写共同的 `0x35`，再用保存的逐线结果覆盖。此时参数区里的 `dram_tpr6` 仍是 `0x3514`。如果只读 FEX 或只看第一个写访问，两次会显得一模一样。
+
+再看保存方向。第一次在整次初始化末尾读那 72 个位置，读两组 MR，随后 U-Boot 请求写四扇区。第二次同样进了四次 G，末尾却没有这组读取，也没有请求再写卡。这正是第二次“用过旧结果”和“重新产生一份要持久化的结果”之间的区别。
+
+还有两处回退容易混淆。缓存校验失败发生在调用 `init_DRAM` 之前，这时可以拿头部那份参数继续。已经通过校验但 PMU 报错是在库里发生的，所测 A7A 固定组织路径上没看到自动丢弃缓存、换回头部再试。至于[开启自动扫描后可能重试单 Rank](03-init.md)，那是组织探测内部的另一个条件，跟缓存校验无关。
 
 ## 社区 U-Boot 有没有做同样的写回？
 

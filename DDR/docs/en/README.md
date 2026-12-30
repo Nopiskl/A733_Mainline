@@ -10,6 +10,14 @@ The V0.601 ELF preserves function boundaries and relocation records. Of the 308 
 
 Boot0 selects a parameter group and then tries to load a 2048-byte Bootparam block. A valid block can supersede the group just selected. Consequently, the group printed at boot and the data received by `init_DRAM` can differ.
 
+## How do we know which instruction changed a timing field?
+
+In the A7A group 2 replay, `mctl_com_set_channel_timing` passes the constant 42 to `auto_cal_timing` at offset `+0x470`. At the F0 count clock of 450 MHz, 42 ns takes 18.9 cycles. Rounding up gives a tRAS minimum of 19. The preceding call rounds 21 ns up to 10 cycles. The controller receives their sum of 29 for tRC. At 100 MHz the two calls round to 5 and 3. Rounding their combined 63 ns just once would give 7 and miss the actual value of 8.
+
+In a [second replay](../evidence/lp5-timing.csv), only CH0 received 52 in place of 42. Its F0 counters changed to 24 and 34. CH1 retained 19 and 29. Both runs used the same FEX and library. The temporary change was made to a CPU register inside the emulator.
+
+The [six A7A runs](../evidence/lp5-scan.csv) also distinguish two failures that both return zero. With fixed geometry the first PMU error stops initialization before any training data is saved. With automatic scanning the same error can cause a single-rank retry. A bit flip in the final memory check also causes a zero return, even though the size and training results have already been written to SRAM. The simulated PMU replies, memory aliases and bit flip only test the ARM control flow.
+
 ## Why does changing one parameter sometimes have no effect?
 
 In the [PRO3 example](../04-fex.md), a four-state run reads 24 of 32 words. Only MR1, MR2, PARA2 and TPR10 receive writes to the base table. MR1 and MR2 acquire forced bits before training. PARA2 receives the calculated size. TPR10 records how later boots should choose initial values.
@@ -22,6 +30,8 @@ for (unsigned i = 0; i < 4; ++i)
     msg->mr17[i] = p->dram_mr17 | ((i & 1) ? 0x28 : 0);
 ```
 
+The [PRO3 access trace](../evidence/pro3-parameters.csv) records eight writes each to MR1 and MR2, one per channel and timing group. It also shows why a final snapshot can be misleading. With `TPR10=0x20000000`, the DMEM loader first writes `0x231f0000` back into the parameter buffer. After saving the results, `init_DRAM` clears bit 29 to leave `0x031f0000`. Starting from zero produces the same final word in a single write and skips the save.
+
 Training can find a sampling point within a working signal window. It relies on the correct supply rails, signal routing, geometry and protocol being in place. The [MR14 experiment](../evidence/training-mr14.csv) shows that even the source of an initial voltage reference depends on the selected frequency state and the previous boot.
 
 ## What survives a power cycle?
@@ -29,6 +39,8 @@ Training can find a sampling point within a working signal window. It relies on 
 The ARM code programs the controller and PHY, loads ARC instructions into IMEM, and supplies state-specific data through DMEM. On the four-state path the PMU runs at P1, P2, P3 and P0. The host consumes timing feedback immediately. After all four runs it can also save 72 seven-bit PHY codes and eight MR14/15 readbacks in the 80 bytes following the basic parameters.
 
 Boot0 passes the basic words to the U-Boot header and a full copy of Bootparam to a separate location. [BSP U-Boot](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/sprite/sunxi_boot_param.c#L42-L111) sets TPR1 bit 31 when processing an update request. The [MMC callback](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/mmc/sdmmc.c#L126-L141) writes four sectors at LBA 24496 in the examined SD layout. On the next boot the saved PHY codes can be applied at every frequency state. Only P0 uses the saved MR data in the tested configuration. Both boots still start the PMU four times. The [two-boot experiment](../evidence/bootparam.txt) used synthetic readbacks and simulated storage.
+
+For example, the seven low bits read at `0x0a92009c` occupy byte `0x80` in `ddr_info`. The start of `ddr_info` is at byte `0x400` of Bootparam. The saved byte therefore reaches `0x4a1ff480` before U-Boot relocation and LBA 24498 at offset `0x80` in the simulated SD image. On the next boot, each frequency state first writes the common `0x35` value and then restores the saved byte.
 
 ## What changes in the community implementation?
 

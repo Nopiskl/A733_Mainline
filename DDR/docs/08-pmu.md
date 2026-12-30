@@ -20,6 +20,21 @@ ARM 端装入两类东西。第一类写到 IMEM，里面是 PHY 内部 ARC EM4 
 
 [九轮的逐字节记录](evidence/pmu-compat.csv)中，第二行即使速率相同，MR11、MR14/15、MR17、CA Vref 和频点标志等仍有差别。最后一行虽然消息完全相同，实际 CA、DQ 的引脚重排仍由 ARM 另写寄存器。消息相等也没有覆盖整个 PHY 初态。
 
+### 同样是 3600 MT/s，为什么还差 23 个字节？
+
+先只看 A7A 第 2 组的 P0。把 [FEX 原表](evidence/matrix.csv)和[社区模板](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733_tables.h#L307-L332)放在一起，很容易觉得只差几项 MR。再按 PMU 看到的顺序展开，差异就变成下面这样。左边的偏移相对 DMEM 起点，以字节计。
+
+| 区域 | 全志 A7A 第 2 组 | 社区模板 | 不同字节数 |
+| --- | --- | --- | ---: |
+| `06a…06d`，MR11 | `1b 1b 1b 1b` | `13 13 13 13` | 4 |
+| `076…079`，MR14 | `1d 1d 1d 1d` | `2e 2e 2e 2e` | 4 |
+| `07a…07d`，MR15 | `1d 1d 1d 1d` | `2e 2e 2e 2e` | 4 |
+| `082…085`，MR17 | `86 ae 86 ae` | `06 2e 06 2e` | 4 |
+
+三个输入字就解释了 16 个不同的消息字节。MR14 在这次新训练里同时给 MR15 提供初值，所以占八个。MR17 的第二和第四槽要和 `0x28` 做或，两边都做了这个处理，差异仍然保留在 bit 7。余下七处是 `004、01c、0f0、0f2、0f3、103、104`。这时不必猜是不是时钟没改对，表示速率的 `+0x06、+0x07` 这两个字节恰好相等。
+
+换回第 0 组，刚才四行 MR 的差异都消失了，速率两个字节却变了。按小端展开，4800 是 `c0 12`，3600 是 `10 0e`。加上 `004、0f0、0f2、0f3` 就是记录里的六处。最后一组对照把第 0 组时钟改到 1800 MHz，并且关掉多频，才得到零差异。这里改变了两个条件，不能把这个结果说成只改时钟就能匹配。更不能把这份内存里的对照组当成已经通过板上验证的新 FEX。
+
 **DMEM 后面还有工作数据。** 全志在 `+0x46a` 预装的 1334 字节与 [dmem_lpddr5 数组](../analysis/aw601_match.csv#L3)相同。九次快照在消息以外各有 636 个非零字节。社区 [ARM 端](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L436)清空后续空间，再由 ARC 的 [pmu_sdata_init](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1663)写入部分初始值。展开其中 4 个单字节、5 字节命令表、21 字节步骤表，30 个字节在两边同一位置全部相符。这说明有些常量从主机挪到了固件端初始化。其余数据是否都能对应，还没有完整证据。
 
 ## 固件怎样找到合适的工作点？
@@ -45,6 +60,30 @@ for (unsigned ca = 0; ca < 7; ++ca) {
 ```
 
 某个函数存在，不代表每一轮都执行。以 bit 6 为例，头文件叫 `PMU_SEQ_SEARCH_WIN`，从[实际分支](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1775)能跟到 `pmu_cal_vref_dac_step_adjust(0x13)`，再进入 [case 19](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L2264) 的 WCK/CK 对齐。单从名字无法推出这轮执行了完整二维眼图扫描。
+
+### 跟着 bit 6 实际走一遍，15 个相位是怎么来的？
+
+`0x125f & 0x40` 非零。[调度器](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1775-L1783)在这个条件下先准备工作区，把当前阶段值写成 `0x0040`，调用 `pmu_cal_vref_dac_step_adjust(0x13U)`，回来以后才写 `0x8040`。这次调用的参数 `0x13` 是十进制 19，所以接着看 [switch 中的 case 19](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L2264-L2266)，执行的是 `pmu_cal_wck_ck_align_pulse_send(channel, rank)`。如果读到带 Vref 字样的函数名就停下来，会以为这里一定是在调参考电压。
+
+在[实际的相位扫描循环](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_deskew.c#L2391-L2429)里，同一个位置有两个表示法。下面保留原来的取值方式，用辅助函数简写锁存、发脉冲和读反馈。
+
+```c
+for (unsigned iter = 0; iter <= 14; ++iter) {
+    int tap = iter < 8 ? 7 - (int)iter : (int)iter + 1;
+    int pos = iter < 8 ? -tap : (tap & 7);
+    latch_phase((tap << 4) | tap);
+    send_pulse_and_sample();
+    for_each_active_slice(s) {
+        unsigned now = feedback_bit0(s);
+        if (now != previous[s]) {
+            previous[s] = now;
+            edges[s][n[s]++] = pos;
+        }
+    }
+}
+```
+
+第一次的 `tap` 为 7，写入的两个半字节合起来是 `0x77`，逻辑位置为 −7。第八次到 0。接着硬件码从 9 到 15，逻辑位置从 +1 到 +7。换句话说，这个循环跨过了 15 个相对位置，中间没有重复采两次零。每次除了存样本，还把反馈发生翻转的位置单独记下来，实际代码同时跟踪两位反馈。若从 −2 到 −1 时第一次翻转，记录的是 −1。后面还要根据翻转次数、末尾状态和有效数据组决定如何算最终值。这里的 15 个位置和通过区间来自社区实现，不能据此声称原厂固件也一定使用相同的步数与取舍规则。
 
 ## 训练步骤能否一一对应？
 
