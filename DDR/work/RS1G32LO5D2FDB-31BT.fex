@@ -1,0 +1,97 @@
+; Rayson RS1G32LO5D2FDB-31BT  |  全志 A733 / sun60iw2p1  |  libdram V0.601
+; 单频冷启动候选，供离线回放与板级评审。未做实板训练、内存压力或温度测试。
+; 单封装 4 GiB，双通道各 x16，每通道一个 Rank，BG 模式。
+;
+; 上板前核对
+; 1. 手册第 11 页称 LPDDR5，第 15 页 MR8 称 LPDDR5X。先确认 LPDDR5 兼容性。
+; 2. 假设 DCDC6 接 VDDQ，DCDC7、ELDO1 所接电源均允许 1080 mV。
+;    未核实电源网络、电压容差、VDD2 接法和上电顺序前，不要用本表给实板上电。
+; 3. 第 6 至 8 页要求 ZQ_A 经 240 Ω ±1% 接 VDDQ。核对两通道 CS0 和数据线序。
+;    球位 R10 在引脚表中标作 CS1_B，单 Rank 说明却列为 NC，需确认。
+; 4. 这里只列一组参数。确认 Boot0 选中本组，且未沿用旧颗粒的 Bootparam。
+;
+; 依据为Rayson 1721368816772915.pdf Rev.1.1（见 ../references/README.zh-CN.md） 和 AW2501 的 cubie_a7a/sys_config.fex。
+; 相对 SK Hynix 4 GB 组 dram_para7，只改了 clk、tpr2、tpr3、tpr13。
+; 标为“参考”的初值需实测。标为“占位”的字段沿用 BSP 零值，本路径未直接读取。
+
+[dram_para]
+; 01  时钟与协议
+; 单频 P0。WCK 1800 MHz，WCK 为 CK 的 4 倍，目标数据率 3600 MT/s。
+dram_clk       = 1800
+; 条件值。9 选择 V0.601 的 LPDDR5 分支，不启用 LPDDR5X 专用模式。
+dram_type      = 9
+
+; 02  SoC PHY 电气初值
+; 参考。7 组 LPDDR5 样本中这三项取值一致。编码对应的实际阻抗待核实。
+; DX 两项从低字节到高字节对应 DBYTE0 至 DBYTE3，每个字节取低 4 位。
+; 接收端接，四组编码均为 0xe。
+dram_dx_odt    = 0x0e0e0e0e
+; 输出驱动，四组编码均为 0xf。
+dram_dx_dri    = 0x0f0f0f0f
+; 两个 AC 实例共用。有效位掩码 0xff030f0f，从低到高依次为 F、E、3、C、E。
+; 最后一组对应寄存器在 PIE 装载时清零。各组的具体信号和阻抗仍待确认。
+dram_ca_dri    = 0xec030e0f
+
+; 03  颗粒组织
+; 占位。
+dram_para0     = 0
+; 手册第 13 页。BG 与 BA 各 2 位，行 16 位，等效列 10 位含 4 位突发地址。
+dram_para1     = 0x0000a10a
+; 双通道各 x16，单 Rank，不强制指定容量。成功回放后库将容量写入高半字。
+dram_para2     = 0x00000001
+
+; 04  送入原厂库的 MR 初值
+; 占位。
+dram_mr0       = 0
+; 时序分支按位或入延迟编码。本组回放中 MR1 和 MR2 分别变为 0x80、0x88。
+dram_mr1       = 0
+dram_mr2       = 0
+; 第 14 页。位 4 和 3 均为 0，选择 BG。读写 DBI 关闭，PDDS 参考编码为 6。
+dram_mr3       = 0x06
+; 占位。MR5、MR6 的厂商和修订号由颗粒返回。
+dram_mr4       = 0
+dram_mr5       = 0
+dram_mr6       = 0
+; 参考。DQ ODT 编码 2，CA ODT 编码 1，关闭非目标 Rank 端接。
+dram_mr11      = 0x12
+; 参考。CA Vref 初值。
+dram_mr12      = 0x44
+; 参考。关闭 Vref 输出测试，位 7 的 Dual VDD2 设置须与板级供电一致。
+dram_mr13      = 0
+; 参考。首次训练时用此 DQ Vref 初值填入消息块的 MR14、MR15。
+dram_mr14      = 0x34
+; 初始 FSP0，FSP-WR 和 FSP-OP 均为 0。
+dram_mr16      = 0
+; 参考。SoC ODT 编码 6。库生成的 MR17 消息字节依次为 06、2e、06、2e。
+dram_mr17      = 0x06
+; 第 16 页。关闭读写 Link ECC。
+dram_mr22      = 0
+
+; 05  供电、训练与频点策略
+; 参考。位 16 清零，配合下方 tpr3，库向 DCDC7、ELDO1 各请求 1080 mV。
+dram_tpr0      = 0x00004040
+; 位 31 清零，允许配合 tpr10 的位 29 保存训练结果。
+dram_tpr1      = 0
+; 单频不使用分频表。多频开关由 tpr13 的位 2 控制。
+dram_tpr2      = 0
+; 条件值。按手册第 4、5 页 ODT 开启时的 VDDQ 标称值选择 500 mV。
+; 位 20 清零选择本组 PMIC 通道。位 15 至 8 取 0x32，按 10 mV 一档请求 DCDC6。
+; A7A 原组的 0x3800 会请求 560 mV。两者都是软件请求，实际输出需测量。
+dram_tpr3      = 0x00003200
+; 参考。LPDDR5 取位 14 至 8 的 0x35 作为 PHY 初值，具体电气量待核实。
+dram_tpr6      = 0x00003514
+; 参考。位 28 至 16 给出训练序列 0x125f。位 29 置位，使用 MR14 初值并保存结果。
+; 位 30 清零，库在保存后清除位 29。下行保留首次启动的输入值。
+dram_tpr10     = 0x325f0000
+; 占位。
+dram_tpr11     = 0
+dram_tpr12     = 0
+; 位 0 跳过几何扫描，位 2 清零关闭多频，位 6 启用 CH1。仍执行 PHY 训练。
+dram_tpr13     = 0x00000061
+; 占位。
+dram_tpr14     = 0
+
+; 离线核对点。回放仅执行 ARM 侧代码，硬件就绪和 PMU 应答由模型提供。
+; 预期仅启动一次 P0 训练，DFS 命令数为 0，返回 4096 MiB。
+; 成功路径回写 para2 为 0x10000001，tpr10 为 0x125f0000。
+; 双通道 MSTR0 均为 0x01081008，RFMMOD0 均为 0x0a090e01。

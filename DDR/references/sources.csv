@@ -1,0 +1,13 @@
+tree,commit,url
+bsp/u-boot-aw2501,8c9fcff14d8014a01e3973f50e016ee4ff5cbbae,https://github.com/radxa-pkg/u-boot-aw2501/tree/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae
+bsp/u-boot-aw2501/device-a733,6d911d1582dcccdb5a4c38be8d3c1ee851019795,https://github.com/radxa/allwinner-device/tree/6d911d1582dcccdb5a4c38be8d3c1ee851019795
+bsp/u-boot-aw2501/dramlib,35e84c835b26f8d933e50299869657365e996363,https://gitlab.com/tina5.0_aiot/lichee/dramlib/-/tree/35e84c835b26f8d933e50299869657365e996363
+bsp/u-boot-aw2501/spl-pub,8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8,https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/tree/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8
+bsp/u-boot-aw2501/src,4c7078cfdf7f014b89a38a1d5cb1f17dc9314489,https://github.com/radxa/u-boot/tree/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489
+radxa/u-boot-dlan17,b0091d2f63b8bc867a639d72862de253458de5ff,https://github.com/radxa-pkg/u-boot-dlan17/tree/b0091d2f63b8bc867a639d72862de253458de5ff
+radxa/u-boot-dlan17/src,7358ae9f6c7209ad70ccfe121b6f608b0d1960fa,https://github.com/radxa/u-boot/tree/7358ae9f6c7209ad70ccfe121b6f608b0d1960fa
+radxa/u-boot-dlan17/allwinner-dramlib,b1c31a940733da15a127be74dc9cb90bdd01a516,https://github.com/radxa/allwinner-dramlib/tree/b1c31a940733da15a127be74dc9cb90bdd01a516
+upstream/u-boot-a733,32a54a0203d7ce45338cd9d76602633a5b3eec5b,https://github.com/InfernoEmbedded/u-boot/tree/32a54a0203d7ce45338cd9d76602633a5b3eec5b
+upstream/u-boot-pmu,57c2d3202c9d476c8f70ed2820b7d8d576b97651,https://github.com/InfernoEmbedded/u-boot/tree/57c2d3202c9d476c8f70ed2820b7d8d576b97651
+upstream/u-boot-lpddr4,f41438a553e2a707dcc14b8e1247917171f75871,https://github.com/InfernoEmbedded/u-boot/tree/f41438a553e2a707dcc14b8e1247917171f75871
+mainline/u-boot,af98660d5964864feb70e7a7b5d963725e11c1fd,https://github.com/u-boot/u-boot/tree/af98660d5964864feb70e7a7b5d963725e11c1fd

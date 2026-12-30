@@ -1,0 +1,17 @@
+﻿channel,register,address,last_ARM_write,function,offset
+CH0,MSTR0,0x0a110000,0x01081008,mctl_com_set_controller_config,0x3a
+CH0,ADDRMAP3,0x0a13000c,0x003f0909,mctl_com_set_controller_address_map,0x15a
+CH0,ADDRMAP4,0x0a130010,0x00000101,mctl_com_set_controller_address_map,0x94
+CH0,ADDRMAP5,0x0a130014,0x1f020202,mctl_com_set_controller_address_map,0x12e
+CH0,ADDRMAP7,0x0a13001c,0x1f1f0808,mctl_com_set_controller_address_map,0x208
+CH0,RFMMOD0,0x0a110220,0x0a090e01,mctl_com_set_controller_address_map,0x1c8
+CH0,RFSHSET1TMG1,0x0a100604,0x00ab00ab,mctl_com_set_channel_timing,0x9cc
+CH0,RFSHSET1TMG2,0x0a100608,0x04290000,mctl_com_set_channel_timing,0x9e6
+CH1,MSTR0,0x0a510000,0x01081008,mctl_com_set_controller_config,0x3a
+CH1,ADDRMAP3,0x0a53000c,0x003f0909,mctl_com_set_controller_address_map,0x15a
+CH1,ADDRMAP4,0x0a530010,0x00000101,mctl_com_set_controller_address_map,0x94
+CH1,ADDRMAP5,0x0a530014,0x1f020202,mctl_com_set_controller_address_map,0x12e
+CH1,ADDRMAP7,0x0a53001c,0x1f1f0808,mctl_com_set_controller_address_map,0x208
+CH1,RFMMOD0,0x0a510220,0x0a090e01,mctl_com_set_controller_address_map,0x1c8
+CH1,RFSHSET1TMG1,0x0a500604,0x00ab00ab,mctl_com_set_channel_timing,0x9cc
+CH1,RFSHSET1TMG2,0x0a500608,0x04290000,mctl_com_set_channel_timing,0x9e6

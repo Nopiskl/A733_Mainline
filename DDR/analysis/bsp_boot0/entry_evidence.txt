@@ -1,0 +1,175 @@
+AW2501 ordinary Boot0 images. Thumb addresses below are file offsets.
+libdram sha256 d05bc328619cb64f4d273f8d83670f59d085d3758a0968eb4a7f6328f6c42c8e
+
+boot0_nand_sun60iw2p1.bin sha256 d3550d88a14e0dc5e2ead28205bac1a448ad20d9d84a20e78a23e543dfd17281
+unique functions 46, verified branches 214, exact arrays 12
+BL 0x15728 -> init_DRAM 0x2c34
+  1571c  bl       #0x2af4
+  15720  bl       #0x2ae8
+  15724  mov      r1, r0
+  15726  movs     r0, #0
+  15728  bl       #0x2c34
+  1572c  mov      r5, r0
+  1572e  cbnz     r0, #0x15734
+  15730  ldr      r0, [pc, #0x1ec]
+
+boot0_sdcard_sun60iw2p1.bin sha256 4181b7eba9c93de596e79f0e55d6adad9b6d6c781a66cae26a5f918e80efe30d
+unique functions 46, verified branches 214, exact arrays 12
+BL 0x170c6 -> init_DRAM 0x2bdc
+  170ba  bl       #0x2ab4
+  170be  bl       #0x2aa8
+  170c2  mov      r1, r0
+  170c4  movs     r0, #0
+  170c6  bl       #0x2bdc
+  170ca  mov      r5, r0
+  170cc  cbnz     r0, #0x170d2
+  170ce  ldr      r0, [pc, #0x1e0]
+
+boot0_spinor_sun60iw2p1.bin sha256 d30d3cb8ed96565e0595924d597839d3caf5cad9daf8b7b9af3afe28ab9109eb
+unique functions 46, verified branches 214, exact arrays 12
+BL 0x15ca0 -> init_DRAM 0x2bbc
+  15c94  bl       #0x2aa0
+  15c98  bl       #0x2a94
+  15c9c  mov      r1, r0
+  15c9e  movs     r0, #0
+  15ca0  bl       #0x2bbc
+  15ca4  mov      r5, r0
+  15ca6  cbnz     r0, #0x15cac
+  15ca8  ldr      r0, [pc, #0x1ec]
+
+boot0_ufs_sun60iw2p1.bin sha256 a8e11911a8d108151ce7c96de2b6cb2183b5e738b1788b94d0fe66c0e672ff0f
+unique functions 45, verified branches 206, exact arrays 12
+BL 0x16f86 -> init_DRAM 0x2bf0
+  16f7a  bl       #0x2aa0
+  16f7e  bl       #0x2a94
+  16f82  mov      r1, r0
+  16f84  movs     r0, #0
+  16f86  bl       #0x2bf0
+  16f8a  mov      r5, r0
+  16f8c  cbnz     r0, #0x16f92
+  16f8e  ldr      r0, [pc, #0x1e0]
+
+SD prebuilt. Getter and loader names inferred from callers, literals and behavior.
+  170ca  mov      r5, r0
+  170cc  cbnz     r0, #0x170d2
+  170ce  ldr      r0, [pc, #0x1e0]
+  170d0  b        #0x170b4
+  170d2  ldr.w    r3, [r6, #0x318]
+  170d6  ldr      r7, [pc, #0x1dc]
+  170d8  cmp      r3, #0
+  170da  it       ne
+  170dc  movne    r5, r3
+  170de  str      r5, [r7]
+  02aa8  ldr      r0, [pc, #0]
+  02aaa  bx       lr
+  02ab4  push     {r4, r5, r6, lr}
+  02ab6  movs     r5, #1
+  02ab8  ldr      r4, [pc, #0xd4]
+  02aba  strb.w   r5, [r4, #0x800]
+  02abe  bl       #0x16960
+  02ac2  mov      r0, r5
+  02ac4  movs     r5, #0
+  02ac6  bl       #0x168b4
+  02aca  sub.w    r6, r0, #8
+  02ace  add.w    r2, r4, r5, lsl #9
+  02ad2  adds     r0, r6, r5
+  02ad4  movs     r1, #1
+  02ad6  adds     r5, #1
+  02ad8  bl       #0x169b8
+  02adc  cmp      r5, #4
+  02ade  bne      #0x2ace
+  02ae0  ldr      r0, [pc, #0xb0]
+  02ae2  bl       #0x25f0
+  02ae6  ldr      r1, [pc, #0xac]
+  02ae8  mov      r2, r0
+  02aea  ldr      r0, [pc, #0xa4]
+  02aec  bl       #0x25ce
+  02af0  ldr      r3, [pc, #0xa4]
+  02af2  mov      r5, r0
+  02af4  ldr      r6, [r3, #0xc]
+  02af6  cbz      r0, #0x2b3e
+  02af8  ldr      r1, [pc, #0x94]
+  02afa  ldr      r0, [pc, #0xa0]
+  02afc  bl       #0x293c
+  02b00  mov.w    r2, #0x800
+  02b04  movs     r1, #0
+  02b06  ldr      r0, [pc, #0x88]
+  02b08  movs     r5, #0
+  02b0a  bl       #0x2620
+  02b0e  movs     r2, #0x80
+  02b10  ldr      r1, [pc, #0x8c]
+  02b12  ldr      r0, [pc, #0x90]
+  02b14  bl       #0x262c
+  02b18  ldr      r3, [r4, #0x18]
+  02b1a  ldr      r1, [pc, #0x78]
+  02b1c  ldr      r0, [pc, #0x70]
+  02b1e  orr      r3, r3, #1
+  02b22  str      r3, [r4, #0x18]
+  02b24  bl       #0x25a8
+  02b28  str      r6, [r4, #0x14]
+  02b2a  mov      r0, r5
+  02b2c  bl       #0x16888
+  02b30  adds     r3, r4, r5
+  02b32  adds     r5, #4
+  02b34  cmp      r5, #0x10
+  02b36  str.w    r0, [r3, #0x600]
+  02b3a  bne      #0x2b2a
+  02b3c  b        #0x2b88
+  02b3e  ldr      r3, [r4, #0x14]
+  02b40  cmp      r3, r6
+  02b42  bne      #0x2b70
+  02b44  ldr      r2, [r4, #0xc]
+  02b46  mov.w    r1, #0x800
+  02b4a  ldr      r0, [pc, #0x44]
+  02b4c  bl       #0x2a44
+  02b50  cmp      r0, #0
+  02b52  blt      #0x2b7e
+  02b54  mov      r0, r5
+  02b56  bl       #0x16888
+  02b5a  adds     r3, r4, r5
+  02b5c  mov      r2, r0
+  02b5e  ldr.w    r1, [r3, #0x600]
+  02b62  cmp      r0, r1
+  02b64  beq      #0x2b82
+  02b66  ldr      r0, [pc, #0x40]
+  02b68  bl       #0x293c
+  02b6c  ldr      r0, [pc, #0x3c]
+  02b6e  b        #0x2b78
+  02b70  ldr      r0, [pc, #0x3c]
+  02b72  bl       #0x293c
+  02b76  ldr      r0, [pc, #0x3c]
+  02b78  bl       #0x293c
+  02b7c  b        #0x2b00
+  02b7e  ldr      r0, [pc, #0x38]
+  02b80  b        #0x2b78
+  02b82  adds     r5, #4
+  02b84  cmp      r5, #0x10
+  02b86  bne      #0x2b54
+  02b88  movs     r0, #0
+  02b8a  strb.w   r0, [r4, #0x800]
+  02b8e  pop      {r4, r5, r6, pc}
+SD literal words (absolute addresses)
+  00020  0x00047000 b''
+  02aac  0x000830a8 b''
+  02b90  0x00082ca8 b''
+  02b94  0x0005e84b b'bootpara'
+  02b98  0x00047000 b''
+  02b9c  0x0005e854 b'boot param - magic error %s\n'
+  02ba0  0x00047038 b''
+  02ba4  0x000830a8 b''
+  02ba8  0x0005e8df b'boot param - chipid not match, bootparam:%d, efuse:%d\n'
+  02bac  0x0005e916 b'boot param - chipid error\n'
+  02bb0  0x0005e871 b'boot param - boot0 checksum not match\n'
+  02bb4  0x0005e898 b'boot param - version error\n'
+  02bb8  0x0005e8b4 b'boot param - bootparam checksum not match\n'
+
+ELF symbols in the public SD board object and in libdram (bytes).
+spl-pub/board/a733/libsun60iw2p1_sdcard.a sha256 e0eedaf36da36fae7c64af00c210f7b890d1f4bb142a6ab7bb04807cf44a83b2
+  sunxi_fpga_dram_init STB_GLOBAL 24
+  sunxi_bootparam_load STB_WEAK 4
+  sunxi_fpga_bitfile_init_dram STB_GLOBAL 116
+  mctl_init STB_GLOBAL 76
+  sunxi_bootparam_get_dram_buf STB_WEAK 8
+  init_DRAM STB_GLOBAL 18
+dramlib/sun60iw2p1/spl_libdram/libdram sha256 d05bc328619cb64f4d273f8d83670f59d085d3758a0968eb4a7f6328f6c42c8e
+  init_DRAM STB_GLOBAL 308

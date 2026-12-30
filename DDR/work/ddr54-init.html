@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DDR54 · DDR4 / DDR5 UDIMM</title>
+<style>
+:root {--background:#fff;--foreground:#172942;--muted-foreground:#475872;--border:#ccdae9;
+ --viz-series-1:#2559ac;--viz-series-2:#16715c;--viz-series-3:#a4480f}
+body {font:16px/1.6 system-ui,sans-serif;max-width:900px;margin:auto;padding:1.25rem;color:var(--foreground)}
+h1{font-size:1.55rem}.text-small{font-size:.88rem}.text-muted{color:var(--muted-foreground)}
+.viz-controls,.viz-row{display:flex;flex-wrap:wrap;gap:.35rem}.viz-controls{justify-content:space-between}
+.btn{font:inherit;border:1px solid var(--border);border-radius:.4rem;background:var(--background);color:inherit;cursor:pointer;padding:.2em .65em}
+.btn[aria-pressed=true]{background:#163e73;color:#fff}.btn:focus-visible{outline:3px solid #cb7700}
+</style>
+</head>
+<body>
+<h1>DDR54 参考流程 · DDR4 / DDR5 UDIMM</h1>
+<p>切换协议和训练方式可查看控制器、PHY 与固件的分工。A733 LPDDR5 的实际主机流程见交接文档第 03 章。</p>
+<div id="ddr54-boot">
+  <div class="viz-controls">
+    <div class="viz-row" role="group" aria-label="内存协议">
+      <button type="button" class="btn" data-proto="DDR4" aria-pressed="false">DDR4</button>
+      <button type="button" class="btn" data-proto="DDR5" aria-pressed="true">DDR5</button>
+    </div>
+    <div class="viz-row" role="group" aria-label="PHY 工作模式">
+      <button type="button" class="btn" data-kind="train" aria-pressed="true">完整训练</button>
+      <button type="button" class="btn" data-kind="device" aria-pressed="false">仅设备初始化</button>
+      <button type="button" class="btn" data-kind="skip" aria-pressed="false">跳过训练固件</button>
+    </div>
+  </div>
+  <div class="d54-info" aria-live="polite" aria-atomic="true">
+    <span id="d54-owner"></span>
+    <span id="d54-skip" class="text-small tabular-nums"></span>
+  </div>
+  <div class="d54-head text-small text-muted">
+    <span>CINIT</span><span>PHYInit</span><span>固件</span><span>UDIMM 冷启动流程</span>
+  </div>
+  <div class="d54-body">
+    <svg id="d54-path" aria-hidden="true" width="100%" height="100%"></svg>
+    <ol id="d54-steps"></ol>
+  </div>
+</div>
+<style>
+  #ddr54-boot{--lane:clamp(44px,9.4vw,70px);--rail:calc(3 * var(--lane));--indent:calc(var(--rail) + 10px);--a:var(--viz-series-1);--b:var(--viz-series-2);--c:var(--viz-series-3);color:var(--foreground);container-type:inline-size}
+  #ddr54-boot .d54-info{display:flex;align-items:baseline;gap:3px 18px;flex-wrap:wrap;margin:14px 0 15px}
+  #d54-owner{font-weight:500}
+  #d54-skip{font-family:ui-monospace,Consolas,monospace;color:var(--muted-foreground);overflow-wrap:anywhere}
+  #ddr54-boot .d54-head{display:grid;grid-template-columns:repeat(3,var(--lane)) minmax(0,1fr);text-align:center;align-items:end;padding-bottom:7px;border-bottom:1px solid var(--border)}
+  #ddr54-boot .d54-head span:last-child{padding-left:10px;text-align:left}
+  #ddr54-boot .d54-body{position:relative}
+  #d54-path{position:absolute;inset:0 auto 0 0;width:var(--rail);height:100%;pointer-events:none}
+  #d54-steps{list-style:none;margin:0;padding:0 0 0 var(--indent)}
+  #d54-steps li{padding:8px 0;line-height:1.4;overflow-wrap:anywhere}
+  #d54-steps li+li{border-top:1px solid color-mix(in srgb,var(--border) 67%,transparent)}
+  #d54-steps .d54-name{font-weight:500}
+  #d54-steps .d54-sub{margin-top:2px;line-height:1.45}
+  @container (min-width:570px){
+    #d54-steps li{display:grid;grid-template-columns: minmax(0, 42%) minmax(0, 1fr);align-items:center;column-gap:9px;min-height:46px}
+    #d54-steps .d54-sub{margin-top:0}
+  }
+</style>
+<script>
+(()=>{
+  const root=document.getElementById("ddr54-boot");
+  const select=q=>root.querySelector(q);
+  const buttons=Array.from(root.querySelectorAll("button"));
+  const list=select("#d54-steps"), svg=select("#d54-path");
+  const colors=["var(--a)","var(--b)","var(--c)"];
+  const names=["CINIT","PHYInit","PHY 固件"];
+  let proto,kind;
+  function draw(){
+    const {width,height,top}=svg.getBoundingClientRect();
+    if(!width||!height)return;
+    const x=i=>(i+.5)*width/3;
+    const pts=Array.from(list.children,el=>{
+      const box=el.getBoundingClientRect();
+      const i=Number(el.dataset.lane);
+      return {i,x:x(i),y:box.top+box.height/2-top};
+    });
+    svg.replaceChildren();
+    function shape(tag,props){
+      const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+      Object.entries(props).forEach(([k,v])=>el.setAttribute(k,v));
+      svg.append(el);
+    }
+    for(let i=0;i<3;i++){
+      shape("line",{x1:x(i),x2:x(i),y1:0,y2:height,stroke:"var(--border)","stroke-dasharray":"3 4"});
+    }
+    pts.forEach((p,j)=>{
+      const q=pts[j+1];
+      if(q){
+        const mid=(p.y+q.y)/2;
+        const stroke="color-mix(in srgb, var(--foreground) 58%, var(--background))";
+        shape("path",{d:"M"+p.x+" "+(p.y+6)+" V"+mid+" H"+q.x+" V"+(q.y-9)+" m-3.4 -4 3.4 4 3.4 -4",fill:"none",stroke,"stroke-width":1.4,"stroke-linejoin":"round","stroke-linecap":"round"});
+      }
+      shape("circle",{cx:p.x,cy:p.y,r:5.4,fill:colors[p.i],stroke:"var(--background)","stroke-width":1.4});
+      if(j===pts.length-1)shape("circle",{cx:p.x,cy:p.y,r:2,fill:"var(--background)"});
+    });
+  }
+  function render(){
+    const d5=proto==="DDR5", train=kind==="train", skip=kind==="skip";
+    buttons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.proto===proto||b.dataset.kind===kind)));
+    const owner=skip?(d5?"CINIT 软件命令":"DDRC 硬件序列"):"PHY 固件";
+    select("#d54-owner").textContent="DRAM 初始化由 "+owner+" 完成";
+    select("#d54-skip").textContent="INITTMG0.skip_dram_init = "+(skip?(d5?"01":"00"):"11")+"₂";
+    const rows=[
+      [0,"准备控制器","复位与时钟 → 写寄存器，阻止主机访问"],
+      [0,"释放核心复位",d5?"加载 DDR5 控制器微码和配置":"释放 DDRC 和 AXI 复位"],
+      [0,"训练前准备","暂时关闭自动刷新和自动更新"],
+      [1,skip?"配置 PHY，跳过固件":"配置 PHY，加载固件",skip?"写入预设延迟参数":"装入 IMEM，设置时钟和 DMEM"]
+    ];
+    if(!skip) rows.push([2, train?"初始化 DRAM 并训练":"仅初始化 DRAM","SequenceCtrl = "+(train?(d5?"0x821F":"0x031F"):"0x0001")]);
+    rows.push([1,"加载 PIE",skip?"无需等待固件应答":"收到固件应答，调用结果读取接口后装载"]);
+    rows.push([0,train?"修正控制器时序":"恢复刷新配置",train?"根据训练结果更新读写间隔，恢复刷新配置":"跳过训练结果回写"]);
+    rows.push([0,"完成 DFI 握手",skip?"发出启动请求，等待 PHY 就绪":"等待 PHY 就绪，退出软件自刷新"]);
+    if(skip)rows.push([0,d5?"软件初始化颗粒":"等待硬件初始化",d5?"通过控制器发送 MPC、写入 MR":"DDRC 自动执行 DDR4 初始化序列"]);
+    if(d5)rows.push([0,"提交 DDR5 初始化","PASCTL0.init_done = 1"]);
+    rows.push([0,"开放主机访问","等待正常模式，启用 HIF 和 4 个端口"]);
+    list.replaceChildren();
+    rows.forEach(([i,label,sub])=>{
+      const li=document.createElement("li");
+      li.dataset.lane=String(i);
+      const a=document.createElement("div"),b=document.createElement("div");
+      a.className="d54-name";a.textContent=label;
+      b.className="d54-sub text-small text-muted";b.textContent=sub;
+      li.setAttribute("aria-label",names[i]+"，"+label+"，"+sub);
+      li.append(a,b);list.append(li);
+    });
+    draw();
+  }
+  buttons.forEach(b=>b.addEventListener("click",()=>{
+    proto=b.dataset.proto||proto;
+    kind=b.dataset.kind||kind;
+    render();
+  }));
+  proto="DDR5";
+  kind="train";
+  render();
+  new ResizeObserver(draw).observe(list);
+})();
+</script>
+
+</body></html>

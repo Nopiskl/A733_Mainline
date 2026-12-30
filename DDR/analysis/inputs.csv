@@ -1,0 +1,8 @@
+﻿file,bytes,version_string,sha256
+bsp/u-boot-aw2501/dramlib/sun60iw2p1/spl_libdram/libdram,222188,V0.601,d05bc328619cb64f4d273f8d83670f59d085d3758a0968eb4a7f6328f6c42c8e
+radxa/u-boot-dlan17/allwinner-dramlib/sun60iw2p1/spl_libdram/libdram,222696,V0.6035,5361d148fa097ccc14e15a173523783d0eb1a71969bc76d57eb8e1229ddc6d90
+radxa/u-boot-dlan17/awbin/a733/ddr.bin,232409,V0.6036,d89804f404f2eef6ef5b03d82a310ef0906c4db8ded760be221b131f5c813a05
+bsp/u-boot-aw2501/device-a733/bin/boot0_nand_sun60iw2p1.bin,237568,V0.601,d3550d88a14e0dc5e2ead28205bac1a448ad20d9d84a20e78a23e543dfd17281
+bsp/u-boot-aw2501/device-a733/bin/boot0_sdcard_sun60iw2p1.bin,245760,V0.601,4181b7eba9c93de596e79f0e55d6adad9b6d6c781a66cae26a5f918e80efe30d
+bsp/u-boot-aw2501/device-a733/bin/boot0_spinor_sun60iw2p1.bin,237568,V0.601,d30d3cb8ed96565e0595924d597839d3caf5cad9daf8b7b9af3afe28ab9109eb
+bsp/u-boot-aw2501/device-a733/bin/boot0_ufs_sun60iw2p1.bin,245760,V0.601,a8e11911a8d108151ce7c96de2b6cb2183b5e738b1788b94d0fe66c0e672ff0f

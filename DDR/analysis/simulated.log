@@ -1,0 +1,257 @@
+[lp5] dram_para2
+printf: DRAM BOOT DRIVE INFO: V0.601
+set_ddr_voltage_ext: dcdc7 1080 mV enable=1
+set_ddr_voltage_ext: eldo1 1080 mV enable=1
+set_ddr_voltage_ext: dcdc6 560 mV enable=1
+printf: DRAM_VCC set to 560 mv
+printf: DRAM CLK =1800 MHZ
+printf: DRAM Type =9 (8:LPDDR4,9:LPDDR5)
+printf: Training result is = 7
+printf: DRAM Pstate 1 training, frequency is 1200 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 2 training, frequency is 800 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 3 training, frequency is 400 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: Actual DRAM SIZE =8192 M
+printf: DRAM SIZE =8192 MBytes, para1 = a10a, para2 = 20001001, dram_tpr13 = 65
+printf: DRAM simple test OK.
+simulated read offsets in auto_scan_dram_size:
+ARM return (MiB): 8192
+
+[lp5_2400] dram_para
+printf: DRAM BOOT DRIVE INFO: V0.601
+set_ddr_voltage_ext: dcdc7 1080 mV enable=1
+set_ddr_voltage_ext: eldo1 1080 mV enable=1
+set_ddr_voltage_ext: dcdc6 560 mV enable=1
+printf: DRAM_VCC set to 560 mv
+printf: DRAM CLK =2400 MHZ
+printf: DRAM Type =9 (8:LPDDR4,9:LPDDR5)
+printf: Training result is = 7
+printf: DRAM Pstate 1 training, frequency is 1200 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 2 training, frequency is 800 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 3 training, frequency is 400 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 2400 Mhz
+printf: Actual DRAM SIZE =4096 M
+printf: DRAM SIZE =4096 MBytes, para1 = a0fa, para2 = 10001001, dram_tpr13 = 65
+printf: DRAM simple test OK.
+simulated read offsets in auto_scan_dram_size:
+ARM return (MiB): 4096
+
+[lp4_fixed] dram_para10 / bit0 set
+printf: DRAM BOOT DRIVE INFO: V0.601
+set_ddr_voltage_ext: dcdc7 1100 mV enable=1
+set_ddr_voltage_ext: dcdc6 800 mV enable=1
+printf: DRAM_VCC set to 1100 mv
+printf: DRAM CLK =1800 MHZ
+printf: DRAM Type =8 (8:LPDDR4,9:LPDDR5)
+printf: Training result is = 7
+printf: DRAM Pstate 1 training, frequency is 1200 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 2 training, frequency is 800 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 3 training, frequency is 400 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: Actual DRAM SIZE =8192 M
+printf: DRAM SIZE =8192 MBytes, para1 = 311a, para2 = 20001001, dram_tpr13 = 65
+printf: DRAM simple test OK.
+simulated read offsets in auto_scan_dram_size:
+ARM return (MiB): 8192
+
+[lp4_scan] dram_para10 / synthetic rank failure and aliasing
+printf: DRAM BOOT DRIVE INFO: V0.601
+set_ddr_voltage_ext: dcdc7 1100 mV enable=1
+set_ddr_voltage_ext: dcdc6 800 mV enable=1
+printf: DRAM_VCC set to 1100 mv
+printf: Training result is = ff
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: DRAM Pstate 0 training fail, fail result is 0xff!
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: [AUTO DEBUG]16 bit,1 ranks training success!
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: DRAM CLK =1800 MHZ
+printf: DRAM Type =8 (8:LPDDR4,9:LPDDR5)
+printf: Training result is = 7
+printf: DRAM Pstate 1 training, frequency is 1200 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 2 training, frequency is 800 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 3 training, frequency is 400 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: Actual DRAM SIZE =1024 M
+printf: DRAM SIZE =1024 MBytes, para1 = 30fa, para2 = 4000001, dram_tpr13 = 6067
+printf: DRAM simple test OK.
+simulated read offsets in auto_scan_dram_size: 0x80 0x100 0x200 0x400 0x800 0x1000 0x8000 0x1000000 0x2000000 0x4000000 0x8000000
+ARM return (MiB): 1024
+
+[one_freq] dram_para2 / tpr13 bit2 clear
+printf: DRAM BOOT DRIVE INFO: V0.601
+set_ddr_voltage_ext: dcdc7 1080 mV enable=1
+set_ddr_voltage_ext: eldo1 1080 mV enable=1
+set_ddr_voltage_ext: dcdc6 560 mV enable=1
+printf: DRAM_VCC set to 560 mv
+printf: DRAM CLK =1800 MHZ
+printf: DRAM Type =9 (8:LPDDR4,9:LPDDR5)
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: Actual DRAM SIZE =8192 M
+printf: DRAM SIZE =8192 MBytes, para1 = a10a, para2 = 20001001, dram_tpr13 = 61
+printf: DRAM simple test OK.
+simulated read offsets in auto_scan_dram_size:
+ARM return (MiB): 8192
+
+[no_save] dram_para2 / tpr10 bit29 clear
+printf: DRAM BOOT DRIVE INFO: V0.601
+set_ddr_voltage_ext: dcdc7 1080 mV enable=1
+set_ddr_voltage_ext: eldo1 1080 mV enable=1
+set_ddr_voltage_ext: dcdc6 560 mV enable=1
+printf: DRAM_VCC set to 560 mv
+printf: DRAM CLK =1800 MHZ
+printf: DRAM Type =9 (8:LPDDR4,9:LPDDR5)
+printf: Training result is = 7
+printf: DRAM Pstate 1 training, frequency is 1200 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 2 training, frequency is 800 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 3 training, frequency is 400 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: Actual DRAM SIZE =8192 M
+printf: DRAM SIZE =8192 MBytes, para1 = a10a, para2 = 20001001, dram_tpr13 = 65
+printf: DRAM simple test OK.
+simulated read offsets in auto_scan_dram_size:
+ARM return (MiB): 8192
+
+[fail] dram_para2 / first PMU result 0xff
+printf: DRAM BOOT DRIVE INFO: V0.601
+set_ddr_voltage_ext: dcdc7 1080 mV enable=1
+set_ddr_voltage_ext: eldo1 1080 mV enable=1
+set_ddr_voltage_ext: dcdc6 560 mV enable=1
+printf: DRAM_VCC set to 560 mv
+printf: DRAM CLK =1800 MHZ
+printf: DRAM Type =9 (8:LPDDR4,9:LPDDR5)
+printf: Training result is = ff
+printf: DRAM Pstate 1 training, frequency is 1200 Mhz
+printf: DRAM Pstate 1 training fail, fail result is 0xff!
+printf: DRAM initial error : 1 !
+simulated read offsets in auto_scan_dram_size:
+ARM return (MiB): 0
+
+[one_channel] dram_para2 / tpr13 bit6 clear
+printf: DRAM BOOT DRIVE INFO: V0.601
+set_ddr_voltage_ext: dcdc7 1080 mV enable=1
+set_ddr_voltage_ext: eldo1 1080 mV enable=1
+set_ddr_voltage_ext: dcdc6 560 mV enable=1
+printf: DRAM_VCC set to 560 mv
+printf: DRAM CLK =1800 MHZ
+printf: DRAM Type =9 (8:LPDDR4,9:LPDDR5)
+printf: Training result is = 7
+printf: DRAM Pstate 1 training, frequency is 1200 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 2 training, frequency is 800 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 3 training, frequency is 400 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: Actual DRAM SIZE =4096 M
+printf: DRAM SIZE =4096 MBytes, para1 = a10a, para2 = 10001001, dram_tpr13 = 25
+printf: DRAM simple test OK.
+simulated read offsets in auto_scan_dram_size:
+ARM return (MiB): 4096
+
+[divisor] dram_para2 / tpr2 byte1=0x0b
+printf: DRAM BOOT DRIVE INFO: V0.601
+set_ddr_voltage_ext: dcdc7 1080 mV enable=1
+set_ddr_voltage_ext: eldo1 1080 mV enable=1
+set_ddr_voltage_ext: dcdc6 560 mV enable=1
+printf: DRAM_VCC set to 560 mv
+printf: DRAM CLK =1800 MHZ
+printf: DRAM Type =9 (8:LPDDR4,9:LPDDR5)
+printf: Training result is = 7
+printf: DRAM Pstate 1 training, frequency is 600 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 2 training, frequency is 800 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 3 training, frequency is 400 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: Actual DRAM SIZE =8192 M
+printf: DRAM SIZE =8192 MBytes, para1 = a10a, para2 = 20001001, dram_tpr13 = 65
+printf: DRAM simple test OK.
+simulated read offsets in auto_scan_dram_size:
+ARM return (MiB): 8192
+
+[size_override] dram_para2 / para2=0x90001001
+printf: DRAM BOOT DRIVE INFO: V0.601
+set_ddr_voltage_ext: dcdc7 1080 mV enable=1
+set_ddr_voltage_ext: eldo1 1080 mV enable=1
+set_ddr_voltage_ext: dcdc6 560 mV enable=1
+printf: DRAM_VCC set to 560 mv
+printf: DRAM CLK =1800 MHZ
+printf: DRAM Type =9 (8:LPDDR4,9:LPDDR5)
+printf: Training result is = 7
+printf: DRAM Pstate 1 training, frequency is 1200 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 2 training, frequency is 800 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 3 training, frequency is 400 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: DRAM SIZE =4096 MBytes, para1 = a10a, para2 = 90001001, dram_tpr13 = 65
+printf: DRAM simple test OK.
+simulated read offsets in auto_scan_dram_size:
+ARM return (MiB): 4096
+
+[three_quarters] dram_para2 / tpr13 bit16 set
+printf: DRAM BOOT DRIVE INFO: V0.601
+set_ddr_voltage_ext: dcdc7 1080 mV enable=1
+set_ddr_voltage_ext: eldo1 1080 mV enable=1
+set_ddr_voltage_ext: dcdc6 560 mV enable=1
+printf: DRAM_VCC set to 560 mv
+printf: DRAM CLK =1800 MHZ
+printf: DRAM Type =9 (8:LPDDR4,9:LPDDR5)
+printf: Training result is = 7
+printf: DRAM Pstate 1 training, frequency is 1200 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 2 training, frequency is 800 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 3 training, frequency is 400 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: Actual DRAM SIZE =6144 M
+printf: DRAM SIZE =6144 MBytes, para1 = a10a, para2 = 18001001, dram_tpr13 = 10065
+printf: DRAM simple test OK.
+simulated read offsets in auto_scan_dram_size:
+ARM return (MiB): 6144
+
+[radxa] dram_para2 / alternate library
+printf: DRAM BOOT DRIVE INFO: V0.6035
+set_ddr_voltage_ext: dcdc7 1080 mV enable=1
+set_ddr_voltage_ext: eldo1 1080 mV enable=1
+set_ddr_voltage_ext: dcdc6 560 mV enable=1
+printf: DRAM_VCC set to 560 mv
+printf: DRAM CLK =1800 MHZ
+printf: DRAM Type =9 (8:LPDDR4,9:LPDDR5)
+printf: Training result is = 7
+printf: DRAM Pstate 1 training, frequency is 1200 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 2 training, frequency is 800 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 3 training, frequency is 400 Mhz
+printf: Training result is = 7
+printf: DRAM Pstate 0 training, frequency is 1800 Mhz
+printf: Actual DRAM SIZE =8192 M
+printf: DRAM SIZE =8192 MBytes, para1 = a10a, para2 = 20001001, dram_tpr13 = 65
+printf: DRAM simple test OK.
+simulated read offsets in auto_scan_dram_size:
+ARM return (MiB): 8192

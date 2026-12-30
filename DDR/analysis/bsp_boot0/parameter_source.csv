@@ -1,0 +1,10 @@
+﻿simulated_adc,gpio0,gpio1,selected_header_group,simulated_bootparam,dram_buf,effective_group,dram_clk,dram_type
+608,0,0,2,empty,0x830a8,2,1800,9
+608,0,1,2,empty,0x830a8,2,1800,9
+608,1,0,10,empty,0x830a8,10,1800,8
+608,1,1,10,empty,0x830a8,10,1800,8
+1315,0,0,0,empty,0x830a8,0,2400,9
+608,0,0,2,valid_group1,0x830a8,1,2400,9
+608,0,0,2,other_boot0,0x830a8,2,1800,9
+608,0,0,2,other_chip,0x830a8,2,1800,9
+608,0,0,2,bad_sum,0x830a8,2,1800,9
