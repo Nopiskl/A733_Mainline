@@ -118,3 +118,23 @@ python -B docs/tools/training.py
 | [tpr6.csv](evidence/tpr6.csv) | 社区表中值为 `0x35` 的广播行按[写表循环](11-training.md#overlap)展开，逐一对照 V0.601 六组多频回放。最后两列只为保存函数读取的 72 个地址提供标记和 RAM 字节偏移 |
 
 [脚本](tools/training.py)在 PRO3 保存函数读 PHY 时注入 `0x81…0xc8`，在 `lp5_sw_mr_rd+0x4a` 模拟 8 个 MR 读数。检查低七位打包和顺序后，将扩展区手动交给新一次初始化并检查目标寄存器和消息。没有持久化步骤。`--export 新目录` 可单独导出三份 CSV。切换库版本必须重查指令位置和消息布局。脚本不重跑另行记录的 PMIC 驱动、发行镜像、LPDDR4 或 MR2 全字节遍历实验。
+
+<a id="handoff"></a>
+
+## 对照 PMU 消息并模拟连续两次启动
+
+在 `DDR/` 下使用上面的 Python 依赖和 ARM 工具链，另需同一工具链中的 `arm-none-eabi-objcopy`。
+
+```sh
+python -B docs/tools/fetch.py handoff
+python -B docs/tools/handoff.py
+```
+
+[输入清单](../references/inputs.csv)中 12 份新增源码和 4 份已有输入按长度及 SHA-256 核验。首次获取后可以用 `fetch.py handoff --check` 离线核验。运行 [handoff.py](tools/handoff.py) 本身不联网，不打开块设备。默认逐项比较以下两份已提交的结果。可用 `--export 新目录` 另存。
+
+| 报告 | 复核范围 |
+| --- | --- |
+| [pmu-compat.csv](evidence/pmu-compat.csv) | 编译社区消息模板，逐轮对照 V0.601 的 262 字节，列出差异的字节偏移和摘要。解析社区 `pmu_sdata_init` 中的 30 个常量字节，核对九份快照。另用断言检查三个实验掩码如何传入 PMU |
+| [bootparam.txt](evidence/bootparam.txt) | A7A 第 0、2 组各模拟两次启动。校验 72 个 PHY 码、8 个 MR 读数、P0 消息、DFS 命令、模拟写入和回退分支。另检查写入失败、首次 G 失败及 TPR10 的 bit 30、31 |
+
+[对比结论](13-pmu-compat.md)和[缓存机制](14-bootparam.md)说明如何读结果。脚本提取指定版本 U-Boot 的 C 函数并编译到临时测试程序。预选 FEX 组，模拟 MMC、芯片标识与硬件应答。没有执行完整 U-Boot、ARC 训练算法或实板实验。两次启动通过内存中的 2048 字节衔接。

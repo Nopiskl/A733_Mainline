@@ -50,6 +50,8 @@ AW2501 子模块 `device-a733 6d911d1582dc`、`dramlib 35e84c835b26`、`spl-pub 
 
 后续讨论按问题整理在 [12](12-discussion.md)。[09](09-power.md) 追到普通与专用 Boot0 的 PMIC 驱动，[10](10-parameters.md) 扩展了多种装料和频点的字段表，[11](11-training.md) 追踪社区固件中的实际算法。三项新证据的复现范围见 [08](08-replay.md#training)。
 
+[13](13-pmu-compat.md) 对应工作记录 017，比较社区消息模板与 V0.601。[14](14-bootparam.md) 对应 018，从首次训练跟到下一次启动。新的[两次启动实验](08-replay.md#handoff)使用内存模拟 SD 写入和读取。
+
 ## 对早期措辞的修正
 
 1. “默认”应注明来源。七组配置一致说明 BSP 常用初值，硬件复位值未确定，将 DX/CA 输入清零也未触发库自动补回相同值。

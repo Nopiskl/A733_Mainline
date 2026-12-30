@@ -17,6 +17,8 @@ The two public entry branches are chosen at compile time. In the ordinary SD tem
 
 For example, with synthetic ADC 608 and GPIO0 low, the header selected group 2. A valid cache containing group 1 changed the actual input to group 1. A bad checksum restored the group 2 input. If a change seems ineffective, archive the packaged image, header, cache status and entry buffer before changing anything else. The [later U-Boot code](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/sprite/sunxi_boot_param.c) has a conditional update path. Verify persistence on the particular board.
 
+[PMU messages and Bootparam](pmu-and-bootparam.md) follows the 80-byte extension through a simulated SD write and the next boot. [Reproduce the comparison](replay.md#handoff) to distinguish a cached startup from a fresh one.
+
 ## What the host does
 
 This is a condensed reconstruction. Labels for operations group several calls. See the [full call sequence](../../analysis/lp5_calls.csv), [relocations](../../analysis/aw601_refs.csv) and [Chinese pseudocode](../03-init.md).

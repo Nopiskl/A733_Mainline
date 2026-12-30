@@ -75,3 +75,5 @@ PMU 可以直接把校准结果写入 PHY 寄存器。ARM 在[邮箱循环](http
 [顶层入口](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L1269)先按双 Rank 尝试，整次初始化报错才重置并按单 Rank 重试。如果 MR8 表明是 12 Gbit 密度的 die，还会换地址映射再初始化一次。这里的重试和全志按多个工作频点训练是两件事。
 
 [ARM 收尾代码](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L799)也有 `MR16 = 0x05 → MR14/15 操作 → MR16 = 0x04` 的顺序。这里传给 `mctl_write_mr_all` 的 MR14/15 命令类型为 1，编码和同文件的 [mctl_read_mr](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L994) 一致。前者只等命令完成，未取回并打包数据。不能把形参里的 `0x00` 解读成将训练好的 Vref 清零。
+
+进一步对照见 [13 · 社区固件的兼容边界](13-pmu-compat.md)。[14 · 写回和恢复](14-bootparam.md#reuse)解释了连续两次启动时，为什么步骤掩码没变，PMU 收到的 MR 初值和校准控制字节却会变化。

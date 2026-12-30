@@ -92,6 +92,8 @@ return 0x82ca8 + 0x400
 
 在 [Radxa U-Boot 的 sunxi_boot_param.c](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/sprite/sunxi_boot_param.c) 中，`sunxi_bootparam_down` 调用 `sunxi_bootparam_format` 检查 magic 和更新标志。未定义 `ALWAYS_DRAM_TRAINING` 时，格式化路径会设置 `pdram[23]` 的最高位，随后清更新请求。通过检查后交给 `sunxi_flash_download_boot_param`。具体板卡是否持久化成功，还需留存介质内容和对应构建的实测证据。
 
+[第 14 章](14-bootparam.md)沿这条路径继续追踪 80 字节扩展区。A7A 模拟中写入失败时，外层函数仍返回 0。核实持久化需要比较介质读回和下一次启动的输入。
+
 ## 4. 故障定位顺序
 
 改表仍显示旧值时，依次留存正式启动介质、打包命令与产物哈希、头部主组和扩展组、选组日志、Bootparam 校验状态、`init_DRAM` 入口的 32 词和扩展区。别先清空启动介质或改多个电气参数。若仅容量不符，再同时检查 `para2[31]`、`tpr13` 和 Boot0 头 `+0x318` 的后置覆盖。

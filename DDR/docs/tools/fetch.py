@@ -11,10 +11,21 @@ INPUTS = ROOT / ".inputs"
 MANIFEST = ROOT / "references/inputs.csv"
 
 
+# Reuse four pinned inputs without making the historical regression download more.
+HANDOFF_SHARED = {
+    "bsp/u-boot-aw2501/dramlib/sun60iw2p1/spl_libdram/libdram",
+    "bsp/u-boot-aw2501/device-a733/bin/boot0_sdcard_sun60iw2p1.bin",
+    "bsp/u-boot-aw2501/device-a733/configs/cubie_a7a/sys_config.fex",
+    "upstream/u-boot-a733/arch/arm/mach-sunxi/dram_sun60i_a733_tables.h",
+}
+
+
 def inputs(group):
     with MANIFEST.open(encoding="utf-8", newline="") as stream:
         for row in csv.DictReader(stream):
-            if row["group"] == group or (group == "history" and row["group"] == "replay"):
+            if (row["group"] == group
+                    or (group == "history" and row["group"] == "replay")
+                    or (group == "handoff" and row["file"] in HANDOFF_SHARED)):
                 path = INPUTS / row["file"]
                 if not path.resolve().is_relative_to(INPUTS.resolve()):
                     raise ValueError(row["file"])
@@ -46,7 +57,7 @@ def check(group, download=False):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("group", choices=["replay", "history", "manual"])
+    cli.add_argument("group", choices=["replay", "history", "handoff", "manual"])
     cli.add_argument("--check", action="store_true", help="verify local inputs offline")
     args = cli.parse_args()
     check(args.group, download=not args.check)

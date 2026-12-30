@@ -14,6 +14,7 @@
 | 查 PRO3、A7A 供电与版本差异 | [电压请求、PMIC 设定和实际供电](docs/09-power.md) · [R6 与 R9 取样](docs/09-power.md#evidence) |
 | 判断改表是否生效、哪些量会校准 | [32 项读写与覆盖](docs/10-parameters.md) · [社区 PMU 训练](docs/11-training.md) · [讨论问答](docs/12-discussion.md) |
 | 复核 TPR6 和训练结果复用 | [复现方法](docs/08-replay.md#training) · [156 个地址](docs/evidence/tpr6.csv) · [MR14/15 消息](docs/evidence/training-mr14.csv) |
+| 比较 PMU 接口与跨启动训练结果 | [262 字节消息](docs/13-pmu-compat.md) · [Boot0 与 U-Boot 写回](docs/14-bootparam.md) · [两次启动回放](docs/08-replay.md#handoff) |
 | 继续适配新颗粒 | [Rayson 评审](docs/06-rayson.md) · [带注释 FEX](work/RS1G32LO5D2FDB-31BT.fex) · [纯数值 FEX](work/RS1G32LO5D2FDB-31BT-no-comments.fex) |
 | 对比社区实现和其他库版本 | [U-Boot 主线及社区分支](docs/07-uboot.md) · [版本清单](references/sources.csv) |
 | 重跑实验或记录新结果 | [复现与排障](docs/08-replay.md) · [输入清单](references/inputs.csv) · [实验模板](docs/experiment-template.md) |

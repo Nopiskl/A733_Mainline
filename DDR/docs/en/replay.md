@@ -66,3 +66,18 @@ python -B docs/tools/training.py
 This separate check compares [eight LPDDR5 paths](../evidence/training-paths.csv), [five PRO3 MR14 source combinations](../evidence/training-mr14.csv) and [156 PHY addresses](../evidence/tpr6.csv). The last two columns of the address table show a synthetic tag and its buffer position for each of the 72 reads. The script injects PHY tags `0x81…0xc8` and simulates eight MR reads at `lp5_sw_mr_rd+0x4a`, then supplies the saved bytes to another invocation. The offset is specific to the pinned V0.601 binary. Use `--export NEW_DIRECTORY` to generate a separate copy.
 
 [Power and training](power-and-training.md) explains the boundaries. No ARC code or real hardware runs here. Release extraction, PMIC driver behavior, LPDDR4 cases and exhaustive MR2 sweeps were separate experiments. This command leaves the six evidence files checked by `check.py` untouched.
+
+<a id="handoff"></a>
+
+## Compare PMU inputs and replay two SD starts
+
+Use the Python dependencies above and the ARM toolchain including `arm-none-eabi-objcopy`. Run from `DDR/`.
+
+```sh
+python -B docs/tools/fetch.py handoff
+python -B docs/tools/handoff.py
+```
+
+The fetcher verifies 12 additional source files and four existing inputs. Append `--check` to the fetch command to check files offline. [handoff.py](../tools/handoff.py) uses local inputs only. It checks [nine message snapshots](../evidence/pmu-compat.csv) and a [two-start report for each of two A7A groups](../evidence/bootparam.txt). Use `--export NEW_DIRECTORY` to save separate results.
+
+The script compiles the community message initializer, parses 30 constant bytes, and checks three alternative stage masks. It runs selected ARM routines and compiles a test program from pinned Radxa C functions with a simulated MMC write. It passes the resulting 2 KiB to the next Boot0 load and tests negative cases including failed writes and invalid caches. It never accesses physical storage devices or runs ARC code. See [interpretation and limitations](pmu-and-bootparam.md).
