@@ -4,6 +4,8 @@
 
 MR 是 DRAM 的模式寄存器。FEX 只提供其中若干输入槽，库可以补位、复制、改变，或完全不读某个槽。TPR 是这版全志主机代码使用的一组参数字，混合了供电、映射、训练和频率策略。**知道参数的用途、知道库发送了什么、知道目标板的最佳数值，是三件不同的事。**
 
+本章默认使用 Rayson 单频输入。[多板型逐项对照](10-parameters.md)覆盖 LPDDR4、LPDDR5，另见[供电解码](09-power.md)、[参数为什么被覆盖](12-discussion.md#fixed)和[训练回读实验](08-replay.md#training)。
+
 ## 1. MR 的证据链
 
 1. 颗粒特有信息以 [Rayson 手册](https://szrayson.com/static/upload/file/20240719/1721368816772915.pdf) 第 14～16 页为起点。该手册只列部分字段。
@@ -35,10 +37,16 @@ MR 是 DRAM 的模式寄存器。FEX 只提供其中若干输入槽，库可以�
 // V0.601 当前 LP5 路径的等效伪代码，MR 输入按本例单字节处理
 p->mr1 |= 0x80;                     // mctl_com_set_channel_timing + 0x5c8
 p->mr2 |= 0x88;                     // 同函数 + 0x5d0
-if ((p->tpr10 & BIT(29)) && !(p->tpr1 & BIT(31))) {
+// LP5，pstate 表示当前 PHY 频点，P0 是频点 0。只描述两组消息字节的来源。
+bool flag31 = p->tpr1 & BIT(31);
+bool flag29 = p->tpr10 & BIT(29);
+if (flag29 || (flag31 && pstate != P0)) {
     fill4(msg->mr14, p->mr14);
     fill4(msg->mr15, p->mr14);
-}
+} else if (flag31) {
+    copy4(msg->mr14, buf + 0xc8);
+    copy4(msg->mr15, buf + ((p->tpr10 & BIT(31)) ? 0xc8 : 0xcc));
+} // 两位都清零时跳过这段填充
 uint16_t pair = p->mr17 | (p->mr17 << 8) | 0x2800;
 store_pair_twice(msg->mr17, pair);  // lpddr5_phyinit_F_loadDMEM + 0x1fa 附近
 ```
@@ -73,7 +81,7 @@ store_pair_twice(msg->mr17, pair);  // lpddr5_phyinit_F_loadDMEM + 0x1fa 附近
 | `tpr10[30]` | 保存后为 0 时清 bit 29，为 1 时保留。本例 `325f0000 → 125f0000`，对照 `725f0000` 保持 | 保存写 RAM。持久化另有后续流程 |
 | `tpr10[31]` | 时序、F 和 PIE 分支读取。部分长鑫组取 `b25f0000` | 物理模式含义未完整恢复，不等同于 tpr1 最高位 |
 
-`save_phy_2d_training_result` 读 72 个半字，各取低 7 位，按字节打包到 18 个 u32，存入 `buf+0x80…0xc7`。LP5 还观察到向两通道写 MR16=`0x05`，按通道与 Rank 读取 MR14、15，分别打包到 `buf+0xc8`、`+0xcc`，再写 MR16=`0x04`。`tpr10[29]=0` 时 PHY 有 72 个写值依赖扩展区，F 对 MR 的来源还受 `tpr1[31]` 影响。当前模型扩展区初始为零，清 bit 29 出现的零字节不能当作训练结果。
+`save_phy_2d_training_result` 读 72 个半字，各取低 7 位，按字节打包到 18 个 u32，存入 `buf+0x80…0xc7`。LP5 还观察到向两通道写 MR16=`0x05`，按通道与 Rank 读取 MR14、15，分别打包到 `buf+0xc8`、`+0xcc`，再写 MR16=`0x04`。`tpr10[29]=0` 时 PHY 有 72 个写值依赖扩展区，F 对 MR 的来源还受 `tpr1[31]` 影响。旧回放扩展区初始为零，清 bit 29 出现的零字节不能当作训练结果。[PRO3 标记值回放](10-parameters.md#mr14)验证了表、扩展区和跳过填充三条路径。
 
 ### tpr2、tpr13 与频点、扫描、容量
 

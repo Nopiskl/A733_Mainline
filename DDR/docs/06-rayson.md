@@ -18,7 +18,7 @@
 | 供电网络 | 第 4～5、11 页给出供电选项。库会请求三路电源。实际目标板电路未提供 | 确认 PMIC 型号、DCDC/ELDO 实际网络、共轨或分轨、VDD1 来源、容差与时序，核对 MR13 bit 7。满足硬件设计要求后再考虑上电 |
 | 刷新与可靠性 | 第 12、17 页列出刷新下限、MR27 和 MR57。第 18 页说明未列 MR 应查通用规范 | 补齐通用时序资料和 die 版本说明，实读 MR27/57，验证 RFM、温度和刷新策略 |
 
-[Orange Pi 4 Pro DTS](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/dts/sun60i-a733-orangepi-4-pro.dts#L149) 将 DCDC6 标作 VDDQ、DCDC7 标作 VDD2、ELDO1 标作 VDD2H。这只说明该参考板如何命名电源。**不得据此判断另一块 A733 PCB 上同名通道连接到何处。**
+[Orange Pi 4 Pro DTS](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/dts/sun60i-a733-orangepi-4-pro.dts#L149) 将 DCDC6 标作 VDDQ、DCDC7 标作 VDD2、ELDO1 标作 VDD2H。这只说明该参考板如何命名电源。**不得据此判断另一块 A733 PCB 上同名通道连接到何处。** [PRO3 和 A7A 的实线连接与 PMIC 编码](09-power.md#rails)可作为对照。若目标板也用 ELDO1 单独供 VDD2L，应优先核对 1080 mV 请求对应的 1075 mV 设定与颗粒模式。`0x3200` 只调整第三路。
 
 ### 手册给出的规格
 

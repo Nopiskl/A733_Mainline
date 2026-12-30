@@ -8,7 +8,7 @@
 
 1. Confirm the suffix, die revision and LPDDR5 compatibility. Pages 4, 6 and 11 refer to LPDDR5. The MR8 entry on page 15 describes LPDDR5X. Obtain the applicable errata and later read MR5, MR6 and MR8 on both channels.
 2. Check the single-rank ball map. Page 7 labels R10 as CS1_B while the single-rank note on page 8 lists CS1 as NC. Verify both CS0 signals, reset, reserved balls, ZQ_A with the specified 240 Ω ±1% connection to VDDQ and the actual CA/DQ/DMI/RDQS/WCK mapping.
-3. Trace the actual PMIC outputs to VDD1, VDD2H/L and VDDQ. Verify tolerance, ramp sequence and MR13 supply mode. The library requests DCDC7 and ELDO1 at 1080 mV each, and DCDC6 at 500 mV with this input. Output names on another board cannot identify the target nets.
+3. Trace the actual PMIC outputs to VDD1, VDD2H/L and VDDQ. Verify tolerance, ramp sequence and MR13 supply mode. The library requests DCDC7 and ELDO1 at 1080 mV each, and DCDC6 at 500 mV with this input. Output names on another board cannot identify the target nets. The [A7A and PRO3 comparison](power-and-training.md#power) explains why the ELDO1 setting may be 1075 mV and why `0x3200` does not address VDD2L.
 4. Verify the Boot0 template, active FEX group and cached data. Preserve the existing image and a recovery path. The two FEX files are independent `[dram_para]` sections.
 
 ## Deriving the candidate

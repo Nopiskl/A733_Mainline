@@ -1,0 +1,9 @@
+﻿input,type,G_order,read_count,unread,written,tpr6_changed_addresses,common_with_community,saved_PHY_addresses
+cubie_a7a/dram_para,9,1 2 3 0,24,para0 mr0 mr4 mr5 mr6 tpr11 tpr12 tpr14,mr1 mr2 para2 tpr10,156,156,72
+cubie_a7a/dram_para1,9,1 2 3 0,24,para0 mr0 mr4 mr5 mr6 tpr11 tpr12 tpr14,mr1 mr2 para2 tpr10,156,156,72
+cubie_a7a/dram_para2,9,1 2 3 0,24,para0 mr0 mr4 mr5 mr6 tpr11 tpr12 tpr14,mr1 mr2 para2 tpr10,156,156,72
+cubie_a7a/dram_para3,9,1 2 3 0,24,para0 mr0 mr4 mr5 mr6 tpr11 tpr12 tpr14,mr1 mr2 para2 tpr10,156,156,72
+cubie_a7a/dram_para7,9,1 2 3 0,24,para0 mr0 mr4 mr5 mr6 tpr11 tpr12 tpr14,mr1 mr2 para2 tpr10,156,156,72
+pro3/dram_para,9,1 2 3 0,24,para0 mr0 mr4 mr5 mr6 tpr11 tpr12 tpr14,mr1 mr2 para2 tpr10,156,156,72
+perf1/dram_para,9,0,22,para0 mr0 mr4 mr5 mr6 mr14 tpr2 tpr11 tpr12 tpr14,mr1 mr2 para2,,,0
+Rayson/dram_para,9,0,23,para0 mr0 mr4 mr5 mr6 tpr2 tpr11 tpr12 tpr14,mr1 mr2 para2 tpr10,,,72

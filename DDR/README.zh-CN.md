@@ -11,6 +11,9 @@
 | 核实真正执行的代码与参数组 | [研究沿革](docs/01-context.md) · [Boot0、选参与缓存](docs/02-boot0.md) · [详细 BSP 报告](analysis/bsp_boot0/README.md) |
 | 分析控制器、PHY、训练后反馈 | [初始化伪代码与 IP 对照](docs/03-init.md) · [原始分析](analysis/README.md) · [83 个偏移](analysis/bsp_boot0/ddrc_crosswalk.csv) |
 | 查 32 个参数、MR 和 TPR | [字段总表](docs/04-fex.md) · [MR / TPR](docs/05-mr-tpr.md) · [七组对照](docs/evidence/matrix.csv) |
+| 查 PRO3、A7A 供电与版本差异 | [电压请求、PMIC 设定和实际供电](docs/09-power.md) · [R6 与 R9 取样](docs/09-power.md#evidence) |
+| 判断改表是否生效、哪些量会校准 | [32 项读写与覆盖](docs/10-parameters.md) · [社区 PMU 训练](docs/11-training.md) · [讨论问答](docs/12-discussion.md) |
+| 复核 TPR6 和训练结果复用 | [复现方法](docs/08-replay.md#training) · [156 个地址](docs/evidence/tpr6.csv) · [MR14/15 消息](docs/evidence/training-mr14.csv) |
 | 继续适配新颗粒 | [Rayson 评审](docs/06-rayson.md) · [带注释 FEX](work/RS1G32LO5D2FDB-31BT.fex) · [纯数值 FEX](work/RS1G32LO5D2FDB-31BT-no-comments.fex) |
 | 对比社区实现和其他库版本 | [U-Boot 主线及社区分支](docs/07-uboot.md) · [版本清单](references/sources.csv) |
 | 重跑实验或记录新结果 | [复现与排障](docs/08-replay.md) · [输入清单](references/inputs.csv) · [实验模板](docs/experiment-template.md) |

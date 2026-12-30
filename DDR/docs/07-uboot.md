@@ -15,6 +15,8 @@
 
 这些分支尚未在当前工作中合并、构建并验证整套 SPL 固件。固定版本见 [01](01-context.md)。
 
+[第 11 章](11-training.md)沿着训练调度器查看 CA 和 WCK/CK 实现，并核对 156 个 PHY 初值与 V0.601 的关系。[第 9 章](09-power.md#evidence)另列 Radxa R6 和 R9 的取样依据。
+
 ## 2. 社区 LPDDR5 调用顺序
 
 读 [dram_sun60i_a733.c](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L1269) 前先检查文件开头 `SUN60I_A733_PMU_FW_MISSING`。缺固件时编译出报错并返回 0 的占位入口。完整路径还依赖适配的 PMU 镜像、生成头和对应消息格式。

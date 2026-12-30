@@ -51,3 +51,18 @@ The combined run ends with `OK 33 historical outputs reproduced in temporary dir
 2. For an unmapped access or timeout, inspect the last PC, current function, requested address and `simulated_input`. Verify the model before drawing conclusions about hardware.
 3. For a board-only failure, compare actual Boot0, selected group, cached data and entry buffer. Pinpoint the first failing training state. Archive the pre-G and post-G DMEM for that state.
 4. When training completes but memory tests fail, check address mapping, rank count, any capacity override, feedback adjustments, refresh mode and temperature. Record the first failing address and expected and observed values.
+
+<a id="training"></a>
+
+## Reproduce the training data checks
+
+Use the same dependencies and ARM compiler. From `DDR/`, skip the first line if the pinned history inputs have already been fetched.
+
+```sh
+python -B docs/tools/fetch.py history
+python -B docs/tools/training.py
+```
+
+This separate check compares [eight LPDDR5 paths](../evidence/training-paths.csv), [five PRO3 MR14 source combinations](../evidence/training-mr14.csv) and [156 PHY addresses](../evidence/tpr6.csv). The last two columns of the address table show a synthetic tag and its buffer position for each of the 72 reads. The script injects PHY tags `0x81…0xc8` and simulates eight MR reads at `lp5_sw_mr_rd+0x4a`, then supplies the saved bytes to another invocation. The offset is specific to the pinned V0.601 binary. Use `--export NEW_DIRECTORY` to generate a separate copy.
+
+[Power and training](power-and-training.md) explains the boundaries. No ARC code or real hardware runs here. Release extraction, PMIC driver behavior, LPDDR4 cases and exhaustive MR2 sweeps were separate experiments. This command leaves the six evidence files checked by `check.py` untouched.

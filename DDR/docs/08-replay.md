@@ -99,3 +99,22 @@ arm-none-eabi-objdump -dr -j .text.init_DRAM -j .text.dram_vol_set $lib
 **缺板时**可在本地继续对照 `0x5b8`、`tpr6`、`tpr10[31]`、`tpr13[5]`，或将 `mctl_com_set_channel_timing_after_phy` 的反馈公式拆成可验证的测试。在另一份用例中做单变量修改，记录版本、输入、分支、输出和可反驳条件。**有板时**先完成 [Rayson 核对表](06-rayson.md)，用 [实验模板](experiment-template.md) 记录真实数据，优先取得每轮 PMU 的输出与控制器反馈前后值。
 
 [全志 V881 物料调试入口](https://docs.allwinnertech.com/docs/soc/v881-tina-linux/category/dram-%E7%89%A9%E6%96%99%E8%B0%83%E8%AF%95) 是早期对照来源。详见 [章节映射与适用边界](../analysis/bsp_boot0/README.md#v881)。可借用控制器/PHY 分工、训练原理、调试和压力验证流程。V881 的 `para1`、`dram_zq`、`dram_odt_en` 和项目相关的 TPR 定义不能直接搬到 A733。
+
+<a id="training"></a>
+
+## 单独复现训练参数和扩展区实验
+
+在 `DDR/` 下沿用本章的 Python 依赖和 ARM 工具链。使用已下载且校验通过的 `history` 输入时，直接执行第二行。脚本不访问硬件，默认逐项断言并比较下面三份 CSV，与 `check.py` 的六份证据表分开运行。
+
+```sh
+python -B docs/tools/fetch.py history
+python -B docs/tools/training.py
+```
+
+| 证据 | 内容 |
+| --- | --- |
+| [training-paths.csv](evidence/training-paths.csv) | 五组 A7A、PRO3 主组、PERF1 和 Rayson 的 LPDDR5 路径。`G_order` 为启动顺序，`written` 表示发生过写访问。单频行的空白表示没有做本次跨表比对 |
+| [training-mr14.csv](evidence/training-mr14.csv) | PRO3 的五组控制位组合，每轮 G 前的八个 MR14/15 消息字节。数据为十六进制，零表示模型中保留的初始字节 |
+| [tpr6.csv](evidence/tpr6.csv) | 社区表中值为 `0x35` 的广播行按[写表循环](11-training.md#overlap)展开，逐一对照 V0.601 六组多频回放。最后两列只为保存函数读取的 72 个地址提供标记和 RAM 字节偏移 |
+
+[脚本](tools/training.py)在 PRO3 保存函数读 PHY 时注入 `0x81…0xc8`，在 `lp5_sw_mr_rd+0x4a` 模拟 8 个 MR 读数。检查低七位打包和顺序后，将扩展区手动交给新一次初始化并检查目标寄存器和消息。没有持久化步骤。`--export 新目录` 可单独导出三份 CSV。切换库版本必须重查指令位置和消息布局。脚本不重跑另行记录的 PMIC 驱动、发行镜像、LPDDR4 或 MR2 全字节遍历实验。

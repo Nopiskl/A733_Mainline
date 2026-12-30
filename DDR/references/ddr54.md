@@ -17,7 +17,17 @@ The comparison used a DDR4/DDR5 instance with shared LPDDR code paths. Each entr
 
 ### MR 组装 / Mode register inputs
 
-`02_CINIT/modules/physetup/src/dwc_cinit_phyinit_setuserinput_lpddr54.c`  ·  L187
+`02_CINIT/modules/physetup/src/dwc_cinit_phyinit_setuserinput_lpddr54.c`  ·  L187, L1058
+
+L1058 的步骤注释涉及 LPDDR4 1D。Verify each bit against the actual firmware before applying the labels to LPDDR5.
+
+<a id="addrmap"></a>
+
+### 地址映射 / Address mapping
+
+`02_CINIT/modules/core/include/dwc_ddrctl_reg_map.h`  ·  L3247
+
+[BA 和 BG 对照 / Bank and bank group examples](../docs/10-parameters.md#basic)
 
 <a id="dwc-ddrctl-apb-adrdec"></a>
 
