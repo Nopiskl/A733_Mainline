@@ -1,53 +1,55 @@
-# 08　社区 PMU 能把原厂的训练请求全部执行一遍吗？
+# 08 Can the community PMU handle every vendor training request?
 
-有一组 LPDDR5 实验，V0.601 交给原厂 PMU 的前 262 字节，和社区固件的输入模板**逐字节相同**。但如果问两套固件能否在同一块板上训练出完全一样的值，这个实验还回答不了。它抓到的是启动程序之前的输入，校准动作发生在这之后。
+[English contents](README.md) · [简体中文](zh-CN/08-pmu.md)
 
-## libdram 究竟交给了 PMU 什么？
+In one LPDDR5 experiment, the first 262 bytes V0.601 supplied to the vendor PMU **matched the community template byte for byte**. Would the two programs produce identical trained values on the same board? The capture stops just before launch. Calibration happens afterward.
 
-ARM 端装入两类东西。第一类写到 IMEM，里面是 PHY 内部 ARC EM4 要执行的机器指令。第二类写到 DMEM，包含工作频率、通道、Rank、MR、训练步骤和程序工作数据。`SequenceCtrl=0x125f` 是一个选择步骤的位掩码。它不会告诉 PMU 应该以多大步长试相位、如何淘汰异常窗口、如何从一组读数里取最终结果。
+## What does libdram give the PMU?
 
-社区作者在[实现说明](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/doc/board/allwinner/a733-pmu.rst#L16-L37)中给出了自己的 C 固件和硬件接口。它按相同类型的输入自行执行算法。实际要比较的是两套程序能否接受相同输入、操作相同硬件，并给主机返回兼容的结果。
+ARM loads two kinds of data. IMEM receives machine instructions for the PHY's ARC EM4. DMEM holds frequency, channel, rank, MR and training inputs plus working data. `SequenceCtrl=0x125f` is a step mask. It says nothing about phase increments, rejection of anomalous windows or how to combine measurements into a final setting.
 
-## 先看哪些输入真正相同
+The community author's [implementation notes](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/doc/board/allwinner/a733-pmu.rst#L16-L37) describe a C firmware implementation and its hardware interface. The program runs its own algorithms on a similar kind of input. The useful questions are whether both implementations accept the same inputs, control the same hardware and deliver compatible results to the host.
 
-[比对实验](tools/handoff.py)用 ARM GCC 编译社区的[消息结构](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/sunxi_pmu_abi.h#L110)和[模板](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733_tables.h#L307)。选用 3600 MT/s、双 Rank、开启引脚重排，这时 ARM 对模板的速率、Rank 和开关修正不会变动原值。另一侧执行 V0.601，在每次进入 `dwc_ddrphy_phyinit_G_execFW` 时抓取 DMEM。比较最后一轮 P0 的前 `0x106` 字节，结果如下。
+## Which inputs actually match?
 
-| A7A 输入 | PMU 启动顺序 | P0 速率 | 262 字节中有多少不同 |
+The [comparison](tools/handoff.py) compiles the community [message structure](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/sunxi_pmu_abi.h#L110) and [template](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733_tables.h#L307) with ARM GCC. At 3600 MT/s with two ranks and pin remapping enabled, the host patches leave the template's rate, ranks and switch values unchanged. On the other side, V0.601 runs until each entry to `dwc_ddrphy_phyinit_G_execFW`, where we capture DMEM. Compare the first `0x106` bytes of the final P0 round.
+
+| A7A input | PMU launch order | P0 rate | Different bytes out of 262 |
 | --- | --- | ---: | ---: |
-| 第 0 组原表 | P1、P2、P3、P0 | 4800 MT/s | 6 |
-| 第 2 组原表 | P1、P2、P3、P0 | 3600 MT/s | 23 |
-| 第 0 组仅在内存中将时钟改为 1800，TPR13 改为 `0x61` | P0 | 3600 MT/s | **0** |
+| Original group 0 | P1, P2, P3, P0 | 4800 MT/s | 6 |
+| Original group 2 | P1, P2, P3, P0 | 3600 MT/s | 23 |
+| Group 0 with clock 1800 and TPR13 `0x61` in memory only | P0 | 3600 MT/s | **0** |
 
-[九轮的逐字节记录](evidence/pmu-compat.csv)中，第二行即使速率相同，MR11、MR14/15、MR17、CA Vref 和频点标志等仍有差别。最后一行虽然消息完全相同，实际 CA、DQ 的引脚重排仍由 ARM 另写寄存器。消息相等也没有覆盖整个 PHY 初态。
+The [nine captured rounds](evidence/pmu-compat.csv) show differences in MR11, MR14/15, MR17, CA Vref and state flags even at equal rates in the second row. In the last row ARM still programs CA and DQ remapping in separate registers. Equal messages leave much of the PHY's initial state outside the comparison.
 
-### 同样是 3600 MT/s，为什么还差 23 个字节？
+### Why do 23 bytes differ at the same 3600 MT/s?
 
-先只看 A7A 第 2 组的 P0。把 [FEX 原表](evidence/matrix.csv)和[社区模板](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733_tables.h#L307-L332)放在一起，很容易觉得只差几项 MR。再按 PMU 看到的顺序展开，差异就变成下面这样。左边的偏移相对 DMEM 起点，以字节计。
+Focus on group 2 at P0. The [original FEX](evidence/matrix.csv) and [community template](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733_tables.h#L307-L332) appear to differ in just a few MRs. Expand the bytes in the order the PMU sees them. The offsets below are byte offsets from DMEM.
 
-| 区域 | 全志 A7A 第 2 组 | 社区模板 | 不同字节数 |
+| Region | Allwinner A7A group 2 | Community template | Different bytes |
 | --- | --- | --- | ---: |
-| `06a…06d`，MR11 | `1b 1b 1b 1b` | `13 13 13 13` | 4 |
-| `076…079`，MR14 | `1d 1d 1d 1d` | `2e 2e 2e 2e` | 4 |
-| `07a…07d`，MR15 | `1d 1d 1d 1d` | `2e 2e 2e 2e` | 4 |
-| `082…085`，MR17 | `86 ae 86 ae` | `06 2e 06 2e` | 4 |
+| `06a…06d` MR11 | `1b 1b 1b 1b` | `13 13 13 13` | 4 |
+| `076…079` MR14 | `1d 1d 1d 1d` | `2e 2e 2e 2e` | 4 |
+| `07a…07d` MR15 | `1d 1d 1d 1d` | `2e 2e 2e 2e` | 4 |
+| `082…085` MR17 | `86 ae 86 ae` | `06 2e 06 2e` | 4 |
 
-三个输入字就解释了 16 个不同的消息字节。MR14 在这次新训练里同时给 MR15 提供初值，所以占八个。MR17 的第二和第四槽要和 `0x28` 做或，两边都做了这个处理，差异仍然保留在 bit 7。余下七处是 `004、01c、0f0、0f2、0f3、103、104`。这时不必猜是不是时钟没改对，表示速率的 `+0x06、+0x07` 这两个字节恰好相等。
+Three input words account for 16 differences. MR14 seeds MR15 on this fresh run, accounting for eight bytes alone. Both sides OR `0x28` into MR17 slots two and four, leaving the difference in bit 7 intact. The other seven offsets are `004, 01c, 0f0, 0f2, 0f3, 103, 104`. The rate bytes at `+0x06` and `+0x07` match exactly.
 
-换回第 0 组，刚才四行 MR 的差异都消失了，速率两个字节却变了。按小端展开，4800 是 `c0 12`，3600 是 `10 0e`。加上 `004、0f0、0f2、0f3` 就是记录里的六处。最后一组对照把第 0 组时钟改到 1800 MHz，并且关掉多频，才得到零差异。这里改变了两个条件，不能把这个结果说成只改时钟就能匹配。更不能把这份内存里的对照组当成已经通过板上验证的新 FEX。
+With group 0 all four rows of MR differences disappear, but the rate changes. In little-endian order 4800 is `c0 12` and 3600 is `10 0e`. Add `004, 0f0, 0f2, 0f3` and that gives the six recorded differences. The zero-difference control changes two things, setting group 0 to 1800 MHz and disabling multiple states. It neither isolates a clock-only change nor validates a new FEX on hardware.
 
-**DMEM 后面还有工作数据。** 全志在 `+0x46a` 预装的 1334 字节与 [dmem_lpddr5 数组](../analysis/aw601_match.csv#L3)相同。九次快照在消息以外各有 636 个非零字节。社区 [ARM 端](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L436)清空后续空间，再由 ARC 的 [pmu_sdata_init](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1663)写入部分初始值。展开其中 4 个单字节、5 字节命令表、21 字节步骤表，30 个字节在两边同一位置全部相符。这说明有些常量从主机挪到了固件端初始化。其余数据是否都能对应，还没有完整证据。
+**DMEM also contains working data.** Allwinner preloads 1334 bytes at `+0x46a` matching the [dmem_lpddr5 array](../analysis/aw601_match.csv#L3). Each of the nine captures has 636 nonzero bytes beyond the message. The [community ARM code](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L436) clears that space. ARC then fills some initial values in [pmu_sdata_init](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1663). Four individual bytes, a five-byte command table and a 21-byte step table match at all 30 corresponding locations. Some initialization moved from host to firmware. Equivalence of the remaining working data is still open.
 
-## 固件怎样找到合适的工作点？
+## How does firmware choose an operating point?
 
-从 [pmu_train_dispatcher](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1684) 往下，可以看到实际的搜索过程。下面三个例子都能跟到社区源码中的计算或写入位置。
+Follow [pmu_train_dispatcher](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1684) into the search routines. Each of these examples leads to a calculation or a write in the community sources.
 
-| 训练项目 | 社区代码实际做了什么 | 结果的含义 |
+| Training task | What the community code does | What it achieves |
 | --- | --- | --- |
-| CA 命令地址 | [逐根搜索 CA0 到 CA6](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L2383) 的连续通过区，取符合条件的宽窗口中心，再[按引脚映射写入](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L2537) | 各根线可以有各自的延迟码，找不到窗口会报告错误 |
-| WCK 和 CK 对齐 | [按通道、Rank 扫描 15 个相位位置](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_deskew.c#L2391)，记录不同数据组反馈翻转的位置，再计算并锁存对齐值 | 使数据时钟与命令时钟满足相对时序要求 |
-| 数据采样与参考电压 | [按条件运行自测试和延迟校准](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1620)，[二维算法](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_eye.c#L1288)可根据通过区间宽度加权求中心 | 延迟和电压是两个方向的余量，只有有效读数才能计算 |
+| Command and address | [Searches CA0 through CA6 separately](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L2383) for continuous passing intervals, centers a qualifying wide window and [writes through the pin map](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L2537) | Each CA line can have its own delay. No valid window triggers an error. |
+| WCK and CK alignment | [Scans 15 phase positions per channel and rank](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_deskew.c#L2391), records feedback transitions for the data groups, computes and latches alignment | Establishes relative timing between data and command clocks |
+| Data sampling and reference voltage | [Conditionally runs self-tests and delay calibration](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1620). A [two-dimensional routine](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_eye.c#L1288) can weight a center by passing interval width. | Delay and voltage describe different margins. Computing the point requires valid samples. |
 
-以 CA 为例，下面把窗口搜索抽象成 C 逻辑，省略实际的采集、阈值和并列窗口处理。它说明了为什么不同 PCB 使用相同的起始值，也可能得到不同的结果。
+This C outline of the CA search omits acquisition, thresholds and ties. It shows why boards with identical initial settings can end up with different results.
 
 ```c
 for (unsigned ca = 0; ca < 7; ++ca) {
@@ -59,13 +61,13 @@ for (unsigned ca = 0; ca < 7; ++ca) {
 }
 ```
 
-某个函数存在，不代表每一轮都执行。以 bit 6 为例，头文件叫 `PMU_SEQ_SEARCH_WIN`，从[实际分支](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1775)能跟到 `pmu_cal_vref_dac_step_adjust(0x13)`，再进入 [case 19](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L2264) 的 WCK/CK 对齐。单从名字无法推出这轮执行了完整二维眼图扫描。
+A function's presence tells us little about whether each round executes it. For bit 6 the header says `PMU_SEQ_SEARCH_WIN`. The [actual branch](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1775) leads to `pmu_cal_vref_dac_step_adjust(0x13)` and then to WCK/CK alignment in [case 19](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L2264). The name alone cannot establish that a full two-dimensional eye scan ran.
 
-### 跟着 bit 6 实际走一遍，15 个相位是怎么来的？
+### Follow bit 6 to the 15 phase positions
 
-`0x125f & 0x40` 非零。[调度器](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1775-L1783)在这个条件下先准备工作区，把当前阶段值写成 `0x0040`，调用 `pmu_cal_vref_dac_step_adjust(0x13U)`，回来以后才写 `0x8040`。这次调用的参数 `0x13` 是十进制 19，所以接着看 [switch 中的 case 19](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L2264-L2266)，执行的是 `pmu_cal_wck_ck_align_pulse_send(channel, rank)`。如果读到带 Vref 字样的函数名就停下来，会以为这里一定是在调参考电压。
+`0x125f & 0x40` is nonzero. The [dispatcher](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1775-L1783) prepares the workspace, writes stage `0x0040`, calls `pmu_cal_vref_dac_step_adjust(0x13U)` and writes `0x8040` on return. The argument `0x13` is decimal 19. In [case 19 of the switch](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L2264-L2266) the call is `pmu_cal_wck_ck_align_pulse_send(channel, rank)`. Stopping at the helper whose name mentions Vref would suggest a voltage adjustment and miss this alignment operation.
 
-在[实际的相位扫描循环](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_deskew.c#L2391-L2429)里，同一个位置有两个表示法。下面保留原来的取值方式，用辅助函数简写锁存、发脉冲和读反馈。
+The [phase sweep](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_deskew.c#L2391-L2429) uses two representations of the same position. The C below keeps the encoding arithmetic and abbreviates the latch, pulse and feedback operations.
 
 ```c
 for (unsigned iter = 0; iter <= 14; ++iter) {
@@ -83,31 +85,31 @@ for (unsigned iter = 0; iter <= 14; ++iter) {
 }
 ```
 
-第一次的 `tap` 为 7，写入的两个半字节合起来是 `0x77`，逻辑位置为 −7。第八次到 0。接着硬件码从 9 到 15，逻辑位置从 +1 到 +7。换句话说，这个循环跨过了 15 个相对位置，中间没有重复采两次零。每次除了存样本，还把反馈发生翻转的位置单独记下来，实际代码同时跟踪两位反馈。若从 −2 到 −1 时第一次翻转，记录的是 −1。后面还要根据翻转次数、末尾状态和有效数据组决定如何算最终值。这里的 15 个位置和通过区间来自社区实现，不能据此声称原厂固件也一定使用相同的步数与取舍规则。
+On the first iteration `tap` is 7. The two nibbles form `0x77` and the logical position is −7. Iteration eight reaches zero. Hardware codes 9 through 15 then represent +1 through +7. That gives 15 relative positions with zero sampled once. The loop stores samples and separately records where feedback changes. The actual code tracks two feedback bits. If the first transition occurs from −2 to −1, it records −1. Later calculations use transition counts, final levels and active slices. The 15 positions and selection rules belong to the community implementation. The vendor program could use different steps or criteria.
 
-## 训练步骤能否一一对应？
+## Do the training steps correspond one for one?
 
-V0.601 接受 13 位步骤字段，社区[已定义的各阶段位](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/sunxi_pmu_abi.h#L88-L108)合并为 `0x17df`。普通样本的 `0x125f` 包含 bit 0、1、2、3、4、6、9、12，全部落在社区定义的范围内。两边默认掩码相同。
+V0.601 accepts a 13-bit step field. The [defined community stage bits](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/sunxi_pmu_abi.h#L88-L108) combine to `0x17df`. The normal `0x125f` selects bits 0, 1, 2, 3, 4, 6, 9 and 12. All have community definitions and the default masks agree.
 
-只在第 2 组的内存副本中改成 `0x127f`、`0x1a5f`、`0x1fff`，全志主机仍会把这些值传入四轮 DMEM 的 `+0x10`。社区调度器没有找到为 bit 5 和 bit 11 单列的阶段。这里能证明的是 ARM 允许传这两位，原厂 ARC 是否赋予它们特殊含义尚不清楚，不能据此宣称社区缺了两项功能。
+Change only the group 2 memory copy to request `0x127f`, `0x1a5f` or `0x1fff`. The Allwinner host still passes the value at DMEM `+0x10` in all four rounds. No dedicated community dispatch stages were found for bits 5 and 11. The host accepts those bits, but we do not yet know whether the vendor ARC gives them special meaning. Counting two missing features would be premature.
 
-此外，[校准代码](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_deskew.c#L3575)还检查 `PMU_DMEM_CAL_OVERRIDE`，对应消息 `+0xce`。非零时仍会执行矩阵扫描，但会绕过一组 Rank 窗口检查，[另一分支](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_deskew.c#L1269)还会跳过部分写入。这也是[缓存命中](07-training.md#reuse)时即使掩码相同，训练工作量仍可能变化的原因。原厂 ARC 对这一字节的处理尚未独立确认。
+The [calibration code](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_deskew.c#L3575) also checks `PMU_DMEM_CAL_OVERRIDE` at message `+0xce`. A nonzero value still permits matrix scanning but bypasses a set of rank-window checks. [Another branch](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_deskew.c#L1269) skips some writes. That illustrates how a [cache hit](07-training.md#reuse) could change the work done despite an unchanged mask. The vendor ARC's handling of this byte has yet to be independently confirmed.
 
 <a id="feedback"></a>
 
-## 两边能否把结果交到相同位置？
+## Can the two programs deliver results at the same offsets?
 
-社区有一条[按条件逐通道校准](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L2099)的路径。从[写入代码](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_deskew.c#L1473)和[地址定义](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/dwc_ddrphy_pmu_regs.h#L79)可以对到全志 [mctl_com_set_channel_timing_after_phy 的读取](../analysis/lp5_mmio.csv#L810)。下表是相对 DMEM 起点的十六进制字节偏移。
+The community code has a [conditional per-channel calibration path](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L2099). Its [writes](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_deskew.c#L1473) and [address definitions](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/dwc_ddrphy_pmu_regs.h#L79) line up with [reads in Allwinner's mctl_com_set_channel_timing_after_phy](../analysis/lp5_mmio.csv#L810). Offsets below are hexadecimal bytes relative to the DMEM base.
 
-| 社区变量 | CH0 | CH1 | 向全志主机注入 CH0 反馈后变化的项目 |
+| Community variable | CH0 | CH1 | Effect of injecting CH0 feedback into the vendor host |
 | --- | --- | --- | --- |
-| `diff_coarse` | `26–27` | `41–42` | 跨 Rank 读间隔 |
-| `res_diff` | `28–2b` | `43–46` | 读转写间隔 |
-| `res_cross` | `2c–2f` | `47–4a` | 写转读间隔 |
-| `diff_fine` | `30–31` | `4b–4c` | 跨 Rank 写间隔和 DFI 写数据延迟 |
+| `diff_coarse` | `26–27` | `41–42` | Read gap across ranks |
+| `res_diff` | `28–2b` | `43–46` | Read-to-write turnaround |
+| `res_cross` | `2c–2f` | `47–4a` | Write-to-read turnaround |
+| `diff_fine` | `30–31` | `4b–4c` | Write gap across ranks and DFI write-data delay |
 
-例如 [CH0 的反馈实验](../analysis/feedback.csv#L3)往 `+0x28` 放入 `0x0404`，全志主机把读转写间隔从 19 加到 23。这样已经能把社区的写入位置与全志的消费位置对应起来。至于同一条线上两套固件各自会测出多少，仍缺少在同一块板、相同频点和相同 PHY 初态下替换 ARC 固件的对照数据。
+In the [CH0 feedback experiment](../analysis/feedback.csv#L3), placing `0x0404` at `+0x28` raises the vendor host's read-to-write count from 19 to 23. This connects a community output location to its vendor consumer. Comparing the numbers they would actually measure on the same line requires swapping ARC firmware on the same board at the same frequency and PHY initial state.
 
-因此现有证据支持**部分输入和输出接口一致**。完整替换还涉及工作区初值、各阶段的实际判断、多频切换以及缓存命中时的行为。仅运行配套的社区 SPL 和社区 PMU，也不能单独证明它能直接接在 V0.601 主机代码后面。
+The evidence supports **agreement on some input and output interfaces**. Full replacement also depends on workspace initialization, stage conditions, multi-state transitions and cache behavior. Running community SPL with its own PMU alone cannot prove that the PMU can run directly behind the V0.601 host.
 
-[目录](README.md) · [社区 ARM 端](06-community.md) · [训练写回](07-training.md) · [供电配置](09-power.md)
+[Contents](README.md) · [Community host](06-community.md) · [Training writeback](07-training.md) · [Power](09-power.md)

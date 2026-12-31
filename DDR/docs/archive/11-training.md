@@ -1,4 +1,4 @@
-[目录](../README.md) · [U-Boot 版本边界](07-uboot.md) · [32 项与训练](10-parameters.md#training) · [问题索引](12-discussion.md) · [English](en/power-and-training.md)
+[目录](../zh-CN/README.md) · [U-Boot 版本边界](07-uboot.md) · [32 项与训练](10-parameters.md#training) · [问题索引](12-discussion.md) · [English](en/power-and-training.md)
 
 # 11 社区 U-Boot 怎样给 A733 的 LPDDR5 做训练？
 

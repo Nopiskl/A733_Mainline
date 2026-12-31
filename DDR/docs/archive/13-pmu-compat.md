@@ -1,4 +1,4 @@
-[目录](../README.md) · [社区训练](11-training.md) · [Bootparam 写回](14-bootparam.md) · [English](en/pmu-and-bootparam.md)
+[目录](../zh-CN/README.md) · [社区训练](11-training.md) · [Bootparam 写回](14-bootparam.md) · [English](en/pmu-and-bootparam.md)
 
 # 13 社区 PMU 能完整接替全志 V0.601 的 LPDDR5 训练固件吗？
 

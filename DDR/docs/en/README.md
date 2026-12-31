@@ -1,6 +1,6 @@
 # How the A733 brings up LPDDR5
 
-[中文正文](../README.md) · [Sources and input hashes](../../references/README.md)
+[All nine chapters](../README.md) · [中文正文](../zh-CN/README.md) · [Sources and input hashes](../../references/README.md)
 
 ## Which code runs when the board starts?
 
@@ -54,4 +54,4 @@ For the examined PRO3 and A7A wiring, DCDC7 feeds VDD2H, ELDO1 feeds VDD2L, and 
 
 An ELDO1 request of 1080 mV becomes 1075 mV with the [driver’s 25 mV step](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_power/pmu_axp8191.c#L107). The 175 mV difference from the schematic’s 900 mV comes from the shared request policy. Changing TPR3 from `0x3800` to `0x3200` changes DCDC6 from 560 to 500 mV while leaving ELDO1 alone. The [A7A schematic](https://dl.radxa.com/cubie/a7a/docs/hw/radxa_cubie_a7a_v1.10_schematic.pdf#page=4) identifies the connections. Actual pin voltages during training and frequency changes still require measurements.
 
-[Detailed explanation in Chinese](../09-power.md) · [Earlier studies and experiments](../archive/README.md)
+[The voltage trace](../09-power.md) · [中文供电分析](../zh-CN/09-power.md) · [Earlier studies and experiments](../archive/README.md)

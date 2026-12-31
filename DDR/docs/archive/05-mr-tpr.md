@@ -1,4 +1,4 @@
-[入口](../README.md) · [32 词与电气](04-fex.md) · [下一章 Rayson](06-rayson.md)
+[入口](../zh-CN/README.md) · [32 词与电气](04-fex.md) · [下一章 Rayson](06-rayson.md)
 
 # 05 MR、TPR 的含义与验证依据
 

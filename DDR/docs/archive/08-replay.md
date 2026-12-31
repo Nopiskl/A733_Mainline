@@ -1,4 +1,4 @@
-[入口](../README.md) · [社区对照](07-uboot.md) · [新实验记录](experiment-template.md)
+[入口](../zh-CN/README.md) · [社区对照](07-uboot.md) · [新实验记录](experiment-template.md)
 
 # 08 复现、证据文件和排障
 
@@ -90,7 +90,7 @@ arm-none-eabi-objdump -dr -j .text.init_DRAM -j .text.dram_vol_set $lib
 | `ModuleNotFoundError` 或链接器找不到 libgcc | 当前解释器、PYTHONPATH、交叉编译器与 multilib | 在相同 PowerShell 会话重查版本，确保使用 `arm-none-eabi` |
 | `UC_ERR_WRITE_UNMAPPED` | 查模型的地址映射和容量自检第二窗口 | 3 GiB 例子需要 `0xa0000000` 的 16 KiB，交接脚本已加。不要直接判作颗粒故障 |
 | 轮询卡住 | 最后函数、PC 偏移、MMIO、`simulated_input`、库版本 | 查时钟或握手缺什么，先确认语义再增加模型应答 |
-| 板上参数仍旧 | 实际包、组号、Bootparam、入口 buf | 按 [02](../02-boot0.md) 从头到尾比对，先保留原始介质数据 |
+| 板上参数仍旧 | 实际包、组号、Bootparam、入口 buf | 按 [02](../zh-CN/02-boot0.md) 从头到尾比对，先保留原始介质数据 |
 | 只有某一频点失败 | 最早失败的 G、消息速率和 F 后的 DMEM | 检查映射、供电、训练输入、对应频点时序 |
 | G 成功但容量或压力异常 | 读取 MSTR0、ADDRMAP、实际 Rank 和反馈前后时序 | 排除强制容量和头部覆盖，再定位别名、刷新、温度或运行期问题 |
 
@@ -98,7 +98,7 @@ arm-none-eabi-objdump -dr -j .text.init_DRAM -j .text.dram_vol_set $lib
 
 **缺板时**可在本地继续对照 `0x5b8`、`tpr6`、`tpr10[31]`、`tpr13[5]`，或将 `mctl_com_set_channel_timing_after_phy` 的反馈公式拆成可验证的测试。在另一份用例中做单变量修改，记录版本、输入、分支、输出和可反驳条件。**有板时**先完成 [Rayson 核对表](06-rayson.md)，用 [实验模板](experiment-template.md) 记录真实数据，优先取得每轮 PMU 的输出与控制器反馈前后值。
 
-[全志 V881 物料调试入口](https://docs.allwinnertech.com/docs/soc/v881-tina-linux/category/dram-%E7%89%A9%E6%96%99%E8%B0%83%E8%AF%95) 是早期对照来源。详见 [章节映射与适用边界](../../analysis/bsp_boot0/README.md#v881)。可借用控制器/PHY 分工、训练原理、调试和压力验证流程。V881 的 `para1`、`dram_zq`、`dram_odt_en` 和项目相关的 TPR 定义不能直接搬到 A733。
+[全志 V881 物料调试入口](https://docs.allwinnertech.com/docs/soc/v881-tina-linux/category/dram-%E7%89%A9%E6%96%99%E8%B0%83%E8%AF%95) 是早期对照来源。详见 [章节映射与适用边界](../../analysis/bsp_boot0/README.zh-CN.md#v881)。可借用控制器/PHY 分工、训练原理、调试和压力验证流程。V881 的 `para1`、`dram_zq`、`dram_odt_en` 和项目相关的 TPR 定义不能直接搬到 A733。
 
 <a id="training"></a>
 

@@ -1,4 +1,4 @@
-[目录](../README.md) · [32 个字段](10-parameters.md) · [讨论问答](12-discussion.md) · [English](en/power-and-training.md)
+[目录](../zh-CN/README.md) · [32 个字段](10-parameters.md) · [讨论问答](12-discussion.md) · [English](en/power-and-training.md)
 
 # 09 PRO3 与 Cubie A7A 的 LPDDR5 供电和固件版本
 
@@ -120,7 +120,7 @@ PRO3 主组和 A7A 第 2 组的四轮训练前消息均有 `MR13=0x00`、`MR19=0
 | 低 | 1800 | 7 | SK hynix 4 GB | 9 |
 | 高 | 608 | 10 | A7Z，LPDDR4 系列 | 8 |
 
-[公开 A7Z 日志](https://github.com/radxa-build/radxa-a733/issues/16)显示第 10 组、V0.601、类型 8，无法仅用 8 区分 4 和 4X。[A7A R6 的 8 GB 日志](https://github.com/radxa-build/radxa-a733/issues/23)则为第 2 组、类型 9，训练频点依次 1200、800、400、1800 MHz。实际启动要再查 [Bootparam 是否覆盖选组](../02-boot0.md)。
+[公开 A7Z 日志](https://github.com/radxa-build/radxa-a733/issues/16)显示第 10 组、V0.601、类型 8，无法仅用 8 区分 4 和 4X。[A7A R6 的 8 GB 日志](https://github.com/radxa-build/radxa-a733/issues/23)则为第 2 组、类型 9，训练频点依次 1200、800、400、1800 MHz。实际启动要再查 [Bootparam 是否覆盖选组](../zh-CN/02-boot0.md)。
 
 <a id="evidence"></a>
 

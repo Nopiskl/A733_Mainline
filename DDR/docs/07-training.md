@@ -1,12 +1,14 @@
-# 07　A733 训练出了什么，为什么还要经过 U-Boot 才能在下次启动复用？
+# 07 What does A733 training produce, and how does U-Boot preserve it?
 
-假设一根数据线的信号已经从颗粒送到 SoC，PHY 需要决定在哪个时刻采样。采得过早，电平可能还没稳定。采得过晚，可能已经接近下一个数据。换到另一根线，即使频率相同，合适的采样位置也可能不同。训练就是在当前板子、颗粒和频率下，通过实际收发找到可用的时序和电平范围，再选取有余量的工作点。
+[English contents](README.md) · [简体中文](zh-CN/07-training.md)
 
-训练完成后，有的结果立即写进 PHY，有的要反馈给控制器，还有一小部分由全志的 `libdram` 读出来，交给 BSP U-Boot 保存。追踪这三条去向，就能解释为什么第二次启动拿到了训练数据，日志里却仍然出现四次训练。
+A signal travels from a DRAM pin to the SoC. When should the PHY sample it? Too early and the level may still be settling. Too late and the next bit may already be arriving. Even at the same frequency a neighboring line may need a different delay. Training sends and receives real patterns to find usable timing and voltage windows on this board, with this device and frequency, and chooses operating points with margin.
 
-## 一轮训练是怎么发起的？
+Some results go straight into the PHY. Others feed back to the controller. Allwinner's `libdram` reads a smaller subset for BSP U-Boot to save. Follow those three paths and it becomes clear why a second boot can receive training data and still run four rounds.
 
-以下是 [V0.601 ARM 端的执行顺序](../analysis/lp5_calls.csv)。C 伪代码只展开 LPDDR5 的常规路径，省略其余参数、调试输出和等待细节。这里的 PMU 是 PHY 内部执行训练程序的微控制器，与板上负责供电的 PMIC 分开。
+## How does one round start?
+
+This C reconstruction follows the [V0.601 ARM execution order](../analysis/lp5_calls.csv) on the usual LPDDR5 path. It omits extra arguments, diagnostics and polling details. Here PMU means the microcontroller inside the PHY that executes training firmware. The board's power chip is the PMIC.
 
 ```c
 int mctl_phy_init(dram_para_t *p)
@@ -34,31 +36,31 @@ int mctl_phy_init(dram_para_t *p)
 }
 ```
 
-程序装入 IMEM 一次。每个频点重新设置时钟、初值、引脚映射和 DMEM 消息，然后启动 PMU。ARM 看到的 `0x07` 是这一轮成功的状态。给第一轮模拟返回 `0xff`，这次核心初始化就失败了。[成功和失败样本](../analysis/cases.csv)
+The host loads IMEM once. At each state it sets the clock, initial codes, pin maps and DMEM message, then starts the PMU. A reply of `0x07` means that round succeeded. Injecting `0xff` into the first round fails that core initialization attempt. [Success and failure cases](../analysis/cases.csv)
 
-固件内部怎样寻找窗口，可以用社区代码中能读到的 CA 搜索举例。假设某根 CA 线在延迟码 12 到 24 之间连续通过，取中间的 18，往前、往后都留有余量。如果另一根线的通过区不同，两根线就可以用不同的码。这个例子说明训练的目标。原厂固件如何取舍多个窗口，仍须和[社区算法](08-pmu.md)分开看。
+For an example of what happens inside firmware, consider the community CA search. Suppose one CA line passes continuously from delay code 12 through 24. Choosing 18 leaves margin on both sides. Another line can use a different center if its passing range differs. This illustrates the goal of training. The vendor firmware's choice between multiple windows must be distinguished from the [community algorithm](08-pmu.md).
 
-## 哪些结果只在本次启动生效？
+## Which results are used immediately?
 
-PHY 可以直接使用校准过的采样位置。与此同时，读写路径的延迟差还会影响控制器安排下一笔操作的时间。`mctl_com_set_channel_timing_after_phy` 从 DMEM 和 PHY 寄存器读反馈，再写入 DDRC。例如读转写间隔会随反馈变化。[反馈注入记录](../analysis/feedback.csv)
+The PHY can use calibrated sampling points directly. Delay differences between read and write paths also affect when the controller can issue the next transfer. `mctl_com_set_channel_timing_after_phy` reads feedback from DMEM and PHY registers and updates the DDRC. Read-to-write turnaround is one example. [Injected feedback tests](../analysis/feedback.csv)
 
-完成 DFI 握手以后，多频样本还会准备 DFS 切频命令。A7A 两组样本各自的前后两次启动都产生了相同的 75 条命令。它们供运行期切频使用。另存到 Bootparam 的那 80 字节有自己独立的来源。
+After the DFI handshake, multi-state profiles also prepare DFS switching commands. For each of the two A7A groups the first and second boots generated identical lists of 75 commands. Those support runtime frequency switching. The 80 bytes saved in Bootparam have a separate origin.
 
 <a id="save"></a>
 
-## libdram 在四轮结束后只保存了一份 80 字节
+## Four rounds produce just one 80-byte record
 
-[init_DRAM](03-init.md) 在核心初始化成功后判断 `TPR1[31]==0 && TPR10[29]==1`，满足时才调用一次 `save_phy_2d_training_result`。`p` 指向 [ddr_info](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/include/boot_param.h#L29)，从这里开始前 128 字节是 32 个基本参数，接下来才是训练结果。
+After successful core initialization [init_DRAM](03-init.md) checks `TPR1[31]==0 && TPR10[29]==1`. Only then does it call `save_phy_2d_training_result` once. `p` points at [ddr_info](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/include/boot_param.h#L29). The first 128 bytes are the 32 base words. The training results start immediately afterward. Offsets below are hexadecimal.
 
-| 相对 p 的字节偏移 | 相对 Bootparam | 放入的数据 | 下次命中时的用途 |
+| Byte offset from p | From Bootparam | Contents | Use on a later cache hit |
 | --- | --- | --- | --- |
-| `00–7f` | `400–47f` | 参数表和回填字段 | 重新构造控制器、PHY 和消息 |
-| `80–a3` | `480–4a3` | 第一组 36 个七位 PHY 码 | 覆盖 36 个初值 |
-| `a4–c7` | `4a4–4c7` | 第二组 36 个七位 PHY 码 | 覆盖另外 36 个初值 |
-| `c8–cb` | `4c8–4cb` | MR14 的 4 个回读字节 | 供 P0 的 MR14 使用，部分配置也供 MR15 使用 |
-| `cc–cf` | `4cc–4cf` | MR15 的 4 个回读字节 | P0 是否独立使用它还取决于 TPR10[31] |
+| `00–7f` | `400–47f` | Parameters and updated fields | Rebuild controller, PHY and message settings |
+| `80–a3` | `480–4a3` | First 36 seven-bit PHY codes | Replace 36 initial codes |
+| `a4–c7` | `4a4–4c7` | Second 36 seven-bit PHY codes | Replace another 36 initial codes |
+| `c8–cb` | `4c8–4cb` | Four MR14 readbacks | P0 MR14 and, in some configurations, MR15 |
+| `cc–cf` | `4cc–4cf` | Four MR15 readbacks | Independent use at P0 depends on TPR10[31] |
 
-把[保存时的 MR 操作](../analysis/lp5_calls.csv#L357-L369)和 [PHY 地址](evidence/tpr6.csv)合起来，等效的存放关系如下。为突出字节排列，省略 PHY 访问权的切换，用 `read_mr` 和 `write_mr` 简写底层的 `lp5_sw_mr_rd/wr`，展开双通道、双 Rank 样本。
+Combining the [MR transactions during saving](../analysis/lp5_calls.csv#L357-L369) with the [PHY addresses](evidence/tpr6.csv) gives the following layout. This dual-channel, dual-rank example omits PHY access arbitration. `read_mr` and `write_mr` stand for `lp5_sw_mr_rd/wr`.
 
 ```c
 void save_phy_2d_training_result(dram_para_t *p)
@@ -84,28 +86,28 @@ void save_phy_2d_training_result(dram_para_t *p)
 }
 ```
 
-每个 lane 先读第一组的 4 个 DBYTE，再读第二组的 4 个 DBYTE。打包时两组分别连续存放。第一条线上的 `0x0a92009c` 和 `0x0a92009e` 只隔两个字节，但回读后分别放在 `p+0x80` 和 `p+0xa4`，相隔 36 字节。MR14 的四个值依次对应 CH0/R0、CH0/R1、CH1/R0、CH1/R1，MR15 也是同一顺序。没有看到把四个频点各存一份，也没有证据能把每个七位码直接换算成电压或时间。
+For each lane the code reads four DBYTEs from the first group and then four from the second. In memory each group occupies a contiguous range. On the first lane, `0x0a92009c` and `0x0a92009e` are just two bytes apart. Their saved bytes at `p+0x80` and `p+0xa4` are 36 bytes apart. MR14 and MR15 each use CH0/R0, CH0/R1, CH1/R0, CH1/R1 order. The trace shows a single record across all four states. It gives no direct voltage or time conversion for the seven-bit codes.
 
-### 怎么证明这一格真的来自这一根线？
+### How do we know which lane supplied a byte?
 
-如果模拟器里所有寄存器都读回 `0x35`，即使把两组的存储顺序写反了，比较结果也全一样。所以[第一次实验](tools/training.py)专门给每次读取的值加了编号，最高位还特意置了 1。按读的先后次序，前八个值是 `81 82 83 84 85 86 87 88`。如果函数只是拷贝就会保留最高位，如果只取低七位，保存区里就会出现 `01 02 03 04 05 06 07 08`，但它们未必挨着存。
+If every register returned `0x35`, even reversing the two groups would look correct. The [first experiment](tools/training.py) numbers reads in execution order and deliberately sets bit 7. The first eight values are `81 82 83 84 85 86 87 88`. A plain copy would retain the top bit. Keeping just seven bits leaves `01 02 03 04 05 06 07 08`, which need not be adjacent in storage.
 
-| 读到哪个地址 | 在第几次读到 | 注入的半字 | 在参数区的实际落点 |
+| Address and lane | Read number | Injected halfword | Observed byte |
 | --- | ---: | --- | --- |
-| `0x0a92009c`，DBYTE0 的 lane 0，第一组 | 1 | `0081` | `p+0x80` 得 `01` |
-| `0x0a92209c`，DBYTE1 的 lane 0，第一组 | 2 | `0082` | `p+0x81` 得 `02` |
-| `0x0a92009e`，DBYTE0 的 lane 0，第二组 | 5 | `0085` | `p+0xa4` 得 `05` |
-| `0x0a92029c`，DBYTE0 的 lane 1，第一组 | 9 | `0089` | `p+0x84` 得 `09` |
+| `0x0a92009c`, DBYTE0 lane 0, first group | 1 | `0081` | `01` at `p+0x80` |
+| `0x0a92209c`, DBYTE1 lane 0, first group | 2 | `0082` | `02` at `p+0x81` |
+| `0x0a92009e`, DBYTE0 lane 0, second group | 5 | `0085` | `05` at `p+0xa4` |
+| `0x0a92029c`, DBYTE0 lane 1, first group | 9 | `0089` | `09` at `p+0x84` |
 
-这就是[逐地址表](evidence/tpr6.csv)里编号 5 跑到编号 9 后面的原因。再看紧挨着的 `0x0a9200a0` 和 `0x0a9200a2`，TPR6 变化时这两处也会跟着变，保存时却完全没有读。至此才有依据把“受 TPR6 控制的 156 个地址”和“下次会恢复的 72 个地址”分开。这里的 lane 指 PHY 内部位置，具体对应封装上哪一个 DQ，还受引脚重排影响。
+That is why tag 5 ends up later in memory than tag 9 in the [address map](evidence/tpr6.csv). The neighboring `0x0a9200a0` and `0x0a9200a2` also change with TPR6 but the save function never reads them. This distinguishes the 156 addresses influenced by TPR6 from the 72 restored on a later boot. Lane here means a PHY position. Pin remapping determines the corresponding package DQ.
 
-后文两次启动的实验换了一种编号方式，直接按期望的**存储顺序**分配 `01…48`，方便比较整块数据。因此 `p+0xa4` 在第一次逐次编号的实验里是 `05`，在后面的整块实验里是 `25`。两者验证的是同一套排列。
+The two-boot experiment below assigns markers `01…48` directly in expected **storage order** so the entire block is easy to compare. At `p+0xa4` the read-order experiment therefore shows `05` and the storage-order experiment shows `25`. Both test the same layout.
 
-## U-Boot 头部只有 32 个字，另外的 80 字节去哪了？
+## The U-Boot header holds 32 words. Where do the other 80 bytes go?
 
-Boot0 传递了两份长度不同的数据。[公开的 update_uboot_info](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L148)有相应的代码，完整块的传递受编译条件控制。普通 SD 的实际镜像中，两次传递都能找到。
+Boot0 passes two copies of different lengths. The public [update_uboot_info](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L148) conditionally compiles the full-block transfer. Both transfers are visible in the standard SD image.
 
-先看 [nboot/main/boot0_main.c 中相邻的几行](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L158-L168)，这里摘出进入 U-Boot 的分支。
+Consider these adjacent lines on the U-Boot path in [nboot/main/boot0_main.c](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L158-L168).
 
 ```c
 #ifdef CFG_SUNXI_BOOT_PARAM
@@ -118,18 +120,18 @@ Boot0 传递了两份长度不同的数据。[公开的 update_uboot_info](https
            (void *)sunxi_bootparam_get_dram_buf(), 32 * sizeof(int));
 ```
 
-最后那次 `memcpy` 确实到 `p+0x7f` 就结束了。前面那次传递只显式传了目的地址，单看调用行看不出拷贝长度。回到普通 SD，分别跟两次复制的来源、目的和长度，才知道额外 80 字节走的是第一条路。
+The last `memcpy` really does stop at `p+0x7f`. The earlier call explicitly supplies only a destination. Its length becomes clear when we trace the sources, destinations and sizes in the SD image. The extra 80 bytes travel in the first transfer.
 
-| Boot0 文件偏移 | 数据去向 |
+| Boot0 file offset | Destination and contents |
 | --- | --- |
-| `0x17156–0x17164` | 对 `0x82ca8` 起的完整 2048 字节重算校验和，复制到 `uboot_base + 0x1ff000`，包括扩展区 |
-| `0x1716c`、`0x17174–0x17180` | 更新容量，另将 `0x830a8` 起的 128 字节复制到 `uboot_base + 0x30`，这里仅有基本参数 |
+| `0x17156–0x17164` | Recompute the checksum of all 2048 bytes starting at `0x82ca8` and copy them, including the extension, to `uboot_base + 0x1ff000`. |
+| `0x1716c` and `0x17174–0x17180` | Update the size and copy only the 128 basic bytes from `0x830a8` to `uboot_base + 0x30`. |
 
-A7A 的 [U-Boot 基址](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/configs/radxa-cubie-a7a_defconfig#L4)为 `0x4a000000`，加上 [SUNXI_BOOTPARAM_OFFSET](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/include/spare_head.h#L79-L80) 得到 `0x4a1ff000`。[reserve_boot_param](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/common/board_f.c#L487-L510) 在重定位前检查 `bootpara` 魔数和校验和，保留整个块，用 `gd->boot_param` 指向它。只看镜像头的 `dram_para` 自然找不到扩展区。
+The A7A [U-Boot base](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/configs/radxa-cubie-a7a_defconfig#L4) is `0x4a000000`. Adding [SUNXI_BOOTPARAM_OFFSET](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/include/spare_head.h#L79-L80) gives `0x4a1ff000`. Before relocation [reserve_boot_param](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/common/board_f.c#L487-L510) checks the `bootpara` magic and checksum, reserves the full block and points `gd->boot_param` to it. Looking only at `dram_para` in the header will miss the extension.
 
-## 真正发出写卡请求的是谁？
+## Who actually asks the card to write?
 
-正常启动时，[board_late_init](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/board/sunxi/board_common.c#L739-L781)调用 [sunxi_bootparam_down](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/sprite/sunxi_boot_param.c#L42-L111)。其中的格式化逻辑和介质回调合起来可以简写为
+On normal startup [board_late_init](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/board/sunxi/board_common.c#L739-L781) calls [sunxi_bootparam_down](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/sprite/sunxi_boot_param.c#L42-L111). Combining the formatting decisions with the call to the storage layer gives this simplified flow.
 
 ```c
 int sunxi_bootparam_down(void)
@@ -148,25 +150,25 @@ int sunxi_bootparam_down(void)
 }
 ```
 
-源码检查时使用逻辑与 `&&`，掩码非零时实际检查整个字段是否非零。清除时才按位清 bit 0。**清 TPR10[29] 的是 libdram，置 TPR1[31] 的是后续的 U-Boot。** 两个动作发生在不同阶段。
+The source tests with logical AND `&&`. With a nonzero mask it accepts any nonzero field. The clear operation uses a bitwise mask to clear bit 0. **libdram clears TPR10[29]. Later, U-Boot sets TPR1[31].** They happen at different stages.
 
-[介质分发](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/sunxi_flash.c#L117-L120)进入 [MMC 回调](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/mmc/sdmmc.c#L126-L141)，重新计算校验和并调用 `block_write`。根据[参数区基准](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/mmc/mmc_def.h#L42)和[分区映射](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/sunxi_flashmap.c#L72-L75)，该 SD 布局起点为 `24504 - 8 = 24496`，共四个 512 字节扇区。下一次 Boot0 读出的 LBA 恰好为 24496 到 24499。这条路径更新独立 Bootparam 区，原 FEX 和 Boot0 镜像头都保持原样。
+[Storage dispatch](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/sunxi_flash.c#L117-L120) reaches the [MMC callback](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/mmc/sdmmc.c#L126-L141), which recomputes the checksum and calls `block_write`. From the [reference sector](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/mmc/mmc_def.h#L42) and [flash map](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/sunxi_flashmap.c#L72-L75), this SD layout starts at `24504 - 8 = 24496` and occupies four 512-byte sectors. Boot0 reads LBAs 24496 through 24499 next time. The separate Bootparam area changes while the FEX and Boot0 header remain intact.
 
-### 把刚才的第一个字节一直跟到 SD 上
+### Follow the first byte all the way to the card
 
-沿用普通 SD 的加载地址和 A7A 的 U-Boot 基址。下面跟的是 `0x0a92009c` 回读出来的那个字节。先把它在 Bootparam 里的位置算出来，`0x400 + 0x80 = 0x480`。以后每次搬运整块，这个相对位置都不需要变。
+Use the standard SD load address and A7A U-Boot base. The byte read at `0x0a92009c` has offset `0x400 + 0x80 = 0x480` within Bootparam. Copying the whole block preserves that relative position.
 
-| 到了哪一步 | 这一字节的位置 |
+| Stage | Location of this byte |
 | --- | --- |
-| Boot0 在 SRAM 里保存 | `0x82ca8 + 0x480 = 0x83128`，等于 `0x830a8 + 0x80` |
-| 交给尚未重定位的 U-Boot | `0x4a1ff000 + 0x480 = 0x4a1ff480` |
-| U-Boot 完成保留 | `(uint8_t *)gd->boot_param + 0x480`，此时不应再假定指针等于上一行的基址 |
-| 写到 SD 介质 | `24496 × 512 + 0x480 = 0xbf6480`，即 LBA 24498 内的 `+0x80` |
-| 下次从 SD 装回 | `((uint8_t *)bp->ddr_info)[0x80]`，恢复阶段再写回 `0x0a92009c` |
+| Boot0 saves in SRAM | `0x82ca8 + 0x480 = 0x83128`, also `0x830a8 + 0x80` |
+| U-Boot before relocation | `0x4a1ff000 + 0x480 = 0x4a1ff480` |
+| After U-Boot reserves the block | `(uint8_t *)gd->boot_param + 0x480`. The pointer may have moved from the previous base. |
+| SD write | `24496 × 512 + 0x480 = 0xbf6480`, or `+0x80` in LBA 24498 |
+| Next SD load | `((uint8_t *)bp->ddr_info)[0x80]`, later restored to `0x0a92009c` |
 
-容易算错的地方是拿 `24496` 直接加 `0x80`，前者单位是扇区，后者单位是字节。前面还隔着 `0x400` 字节的其他 Bootparam 内容。按同样方法，第二组开头在 `0xbf64a4`，MR14 在 `0xbf64c8`，MR15 在 `0xbf64cc`。这些都是所查 SD 布局相对于整张卡开头的位置。这里仅用内存数组模拟介质。
+Adding `0x80` directly to `24496` would mix bytes and sectors. Another `0x400` bytes precede the DDR area. The second group starts at `0xbf64a4`, MR14 at `0xbf64c8` and MR15 at `0xbf64cc`, all relative to the beginning of the card in this layout. The experiment uses an in-memory array for storage.
 
-再对一下 [MMC 回调的关键判断](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/mmc/sdmmc.c#L126-L141)，简化变量名后就是
+Here is the [MMC callback's key test](https://github.com/radxa/u-boot/blob/4c7078cfdf7f014b89a38a1d5cb1f17dc9314489/drivers/sunxi_flash/mmc/sdmmc.c#L126-L141) with shorter variable names.
 
 ```c
 bp->header.check_sum = sunxi_generate_checksum(
@@ -177,41 +179,41 @@ if (!dev->block_write(dev, sunxi_flashmap_offset(FLASHMAP_SDMMC, BOOT_PARAM_COMM
 return 0;
 ```
 
-这里以写入块数为零判断失败，代码里没看到把实际返回块数同 4 做相等比较。再往外一层，`sunxi_bootparam_down` 调用了下载接口后直接返回 0。于是要区分三件事，进入过更新分支、介质实际写完四扇区、下一次校验成功并采用内容。前两步都有可能只看到上层的成功返回。下面的实验把模拟写入结果重新喂给 Boot0，才能把第三步也算进去。
+Zero blocks written means failure. There is no equality check against four. One layer up, `sunxi_bootparam_down` calls the download interface and returns zero without propagating its result. Entering the update branch, writing all four sectors and successfully adopting the block next time are three separate events. A successful outer return alone cannot establish all three. The next test feeds the simulated write back into Boot0.
 
 <a id="reuse"></a>
 
-## 第二次启动还在训练吗？
+## Does training still run on the second boot?
 
-[两次启动实验](tools/handoff.py)给 PHY 回读注入 `01…48`，给 MR14、MR15 分别注入 `20 21 22 23`、`24 25 26 27`。这些十六进制数字只用来追踪来源。实验执行了 Boot0 的加载和传递函数、V0.601 ARM 代码、从 BSP 源码抽取编译的保留与写回函数，介质、芯片标识和训练应答由模型代替。[两次启动记录](evidence/bootparam.txt)
+The [two-boot experiment](tools/handoff.py) injects `01…48` for PHY readbacks, `20 21 22 23` for MR14 and `24 25 26 27` for MR15. These hex values track provenance only. The test executes Boot0 loading and transfer routines, V0.601 ARM code and reserve/write functions extracted and compiled from BSP source. Storage, chip identity and training replies are modeled. [Trace of both starts](evidence/bootparam.txt)
 
-| 观察点 | A7A 第 0 组 | A7A 第 2 组 |
+| Observation | A7A group 0 | A7A group 2 |
 | --- | --- | --- |
-| TPR10 首轮输入及保存后 | `325f0000 → 125f0000` | `b25f0000 → 925f0000` |
-| U-Boot 写入前 TPR1 | `0 → 80000000` | `0 → 80000000` |
-| 两次启动的 PMU 顺序 | 都是 P1、P2、P3、P0 | 都是 P1、P2、P3、P0 |
-| 第二次 P1 至 P3 的 MR14/15 | 表中 `2e` | 表中 `1d` |
-| 第二次 P0 的 MR14 | `20 21 22 23` | `20 21 22 23` |
-| 第二次 P0 的 MR15 | `24 25 26 27` | `20 21 22 23` |
-| 调用保存函数、请求写卡 | 1 次变 0 次，4 扇区变 0 扇区 | 同左 |
+| First TPR10 input → after save | `325f0000 → 125f0000` | `b25f0000 → 925f0000` |
+| TPR1 before U-Boot writes | `0 → 80000000` | `0 → 80000000` |
+| PMU order on both boots | P1, P2, P3, P0 | P1, P2, P3, P0 |
+| Second boot P1–P3 MR14/15 | Table `2e` | Table `1d` |
+| Second boot P0 MR14 | `20 21 22 23` | `20 21 22 23` |
+| Second boot P0 MR15 | `24 25 26 27` | `20 21 22 23` |
+| Save calls and sectors requested | 1 → 0 calls, 4 → 0 sectors | Same |
 
-第 2 组的 MR15 其实也存了四个读数。只在下一次入口清除 `TPR10[31]`，P0 就重新使用 MR15 自己的四个标记。72 个 PHY 码的用法又不同。四轮都先写 `0x35`，再覆盖成同一组历史值，进入 PMU 前逐个核对，72 个低七位全部相符。
+Group 2 really did save all four MR15 readbacks. Clear only `TPR10[31]` on the next entry and P0 uses those distinct tags again. The 72 PHY codes behave differently. All four states write `0x35` first, then overwrite it with the same historical set. Immediately before the PMU starts, all 72 low-seven-bit values match.
 
-两次的 `SequenceCtrl` 都是 `0x125f`。但 DMEM 的 `+0xce` 从首次的 `1、1、1、0` 变为全 1。[社区固件](08-pmu.md)会用这个字节改变部分检查。由此可见，U-Boot 注释里所谓“不训练”不能理解为不再启动 PMU。原厂 ARC 省去了哪些步骤、节省多少时间，单凭 ARM 端记录还无法回答。
+Both boots use `SequenceCtrl=0x125f`. DMEM `+0xce` changes from `1, 1, 1, 0` to all ones. The [community firmware](08-pmu.md) uses this byte to change some checks. U-Boot's “not training” comment therefore cannot mean the PMU never starts. The ARM trace leaves open which operations the original ARC skips and how much time it saves.
 
-几个反例也说明了复用的边界。只置 `TPR10[30]`，上次仍能保存，但下次用的仍是表中初值。校验和、Boot0 标识或芯片标识不符时会退回头部参数。缓存有效而第一轮训练失败时，这次 `init_DRAM` 直接返回 0。模拟写卡失败时，外层函数仍可能返回 0，所以进入写回函数也不保证下次一定能读到新数据。
+Several controls help define reuse. Setting only `TPR10[30]` still allows saving but the next start uses table values. An invalid checksum, Boot0 identifier or chip ID falls back to header parameters. A valid cache with a failed first training round returns zero from `init_DRAM`. A simulated write failure can still produce zero from the outer download function.
 
-### 一张卡第二次启动时，如何区分复用了数据和重新保存了数据？
+### How can we distinguish reuse from another save?
 
-看[连续两次的写入统计](evidence/bootparam.txt)最容易。第一次每个频点对跟踪的 72 个地址各写一次，第二次每个频点一共写 144 次。这里次数增多反而说明旧结果进来了，先给每个位置写共同的 `0x35`，再用保存的逐线结果覆盖。此时参数区里的 `dram_tpr6` 仍是 `0x3514`。如果只读 FEX 或只看第一个写访问，两次会显得一模一样。
+Look at the [write counts for consecutive starts](evidence/bootparam.txt). The first boot writes each of the 72 addresses once per state. The second makes 144 writes per state. The higher count actually reveals reuse. The common `0x35` goes in first, then individual saved values overwrite it. `dram_tpr6` remains `0x3514`. Checking only the FEX or the first write makes the two runs look identical.
 
-再看保存方向。第一次在整次初始化末尾读那 72 个位置，读两组 MR，随后 U-Boot 请求写四扇区。第二次同样进了四次 G，末尾却没有这组读取，也没有请求再写卡。这正是第二次“用过旧结果”和“重新产生一份要持久化的结果”之间的区别。
+Now follow data in the other direction. The first boot reads those 72 positions and both sets of MRs near the end. U-Boot then requests a four-sector write. The second boot enters G four times again but makes neither the save reads nor a new write request. It used the previous result without producing another persistent record.
 
-还有两处回退容易混淆。缓存校验失败发生在调用 `init_DRAM` 之前，这时可以拿头部那份参数继续。已经通过校验但 PMU 报错是在库里发生的，所测 A7A 固定组织路径上没看到自动丢弃缓存、换回头部再试。至于[开启自动扫描后可能重试单 Rank](03-init.md)，那是组织探测内部的另一个条件，跟缓存校验无关。
+Cache validation fails before `init_DRAM`, when the header is still available as a fallback. A PMU error with a valid cache happens inside the library. The tested fixed-geometry A7A path did not discard the cache and retry from the header. A [possible single-rank retry during automatic scanning](03-init.md) belongs to the organization probe and is independent of cache validation.
 
-## 社区 U-Boot 有没有做同样的写回？
+## Does community U-Boot write the same record?
 
-[社区 ARM 收尾代码](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L799-L814)也有 MR16 写 `05`、操作 MR14 和 MR15、MR16 写 `04` 的顺序。这里最容易误解的是中间两个参数里的零。
+The [community host's finishing sequence](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L799-L814) also writes `05` to MR16, operates on MR14 and MR15 and writes `04` to MR16. The zero arguments in the middle are easy to misread.
 
 ```c
 mctl_write_mr_all(0U, 16, 0x05);
@@ -220,8 +222,8 @@ mctl_write_mr_all(1U, 15, 0x00);
 mctl_write_mr_all(0U, 16, 0x04);
 ```
 
-这段源码摘录来自 Alastair D'Silva 的 A733 驱动（GPL-2.0+），省略了错误检查。[函数实现](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L390-L419)将首参写入命令类型位。中间两条的类型 1 和同文件 [mctl_read_mr](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L994)使用的读命令编码一致。这里只等待命令完成，未取出四个 Rank 位置的读数加以打包。不能从形参 `0x00` 得出训练好的 Vref 被清零。
+This excerpt from Alastair D'Silva's A733 driver (GPL-2.0+) omits error checks. The [helper](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L390-L419) writes its first argument into the command-type field. Type 1 in the two middle commands matches the read encoding in [mctl_read_mr](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L994). This path waits for command completion without collecting and packing the four channel/rank results. The argument `0x00` does not establish that trained Vref was cleared.
 
-社区 SPL 在本次启动中使用训练过的 PHY，继续完成控制器设置。所查 [A733 驱动](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L1269)中没有发现全志这条保存 80 字节、交给后续 U-Boot 写卡、下次再恢复的链路。所查[官方主线快照](https://github.com/u-boot/u-boot/blob/af98660d5964864feb70e7a7b5d963725e11c1fd/arch/arm/mach-sunxi/Makefile)也没有这份 A733 专用实现。
+Community SPL uses the trained PHY and finishes controller setup during this boot. The examined [A733 driver](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/dram_sun60i_a733.c#L1269) has no observed counterpart to the 80-byte save, later U-Boot card write and restoration on the next boot. The [official snapshot](https://github.com/u-boot/u-boot/blob/af98660d5964864feb70e7a7b5d963725e11c1fd/arch/arm/mach-sunxi/Makefile) used here also lacks this A733-specific implementation.
 
-[目录](README.md) · [参数条件](05-mr-tpr.md) · [原厂与社区 PMU](08-pmu.md)
+[Contents](README.md) · [Parameter conditions](05-mr-tpr.md) · [Vendor and community PMUs](08-pmu.md)

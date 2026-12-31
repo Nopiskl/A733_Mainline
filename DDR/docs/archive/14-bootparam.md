@@ -1,4 +1,4 @@
-[目录](../README.md) · [Boot0 选组](../02-boot0.md) · [PMU 兼容性](13-pmu-compat.md) · [English](en/pmu-and-bootparam.md#cache)
+[目录](../zh-CN/README.md) · [Boot0 选组](../zh-CN/02-boot0.md) · [PMU 兼容性](13-pmu-compat.md) · [English](en/pmu-and-bootparam.md#cache)
 
 # 14 A733 训练结果如何经 BSP U-Boot 写回，再交给下次启动的 libdram？
 

@@ -1,4 +1,4 @@
-[目录](../README.md) · [早期问题](../01-context.md) · [32 项速查](10-parameters.md) · [English](en/power-and-training.md)
+[目录](../zh-CN/README.md) · [早期问题](../zh-CN/01-context.md) · [32 项速查](10-parameters.md) · [English](en/power-and-training.md)
 
 # 12 换颗粒、改参数与训练的讨论问答
 
@@ -10,7 +10,7 @@
 
 例如该页参数概览把 TPR10～12 列在相位延迟一类，示例还用到 `dram_zq` 和 `dram_odt_en`。在 A733 V0.601 的 LPDDR5 回放中，TPR10 的 `[28:16]` 进入 PHY 训练步骤掩码，TPR11、12 在所测路径都没有读取。甚至同是 A733，换成 [R9 的 V0.6036](09-power.md#images) 后，TPR0 高位也有新用途。
 
-验证顺序是先查[实际入口参数](../02-boot0.md)，再查[读取位置](../evidence/reads.csv)和[单变量改动](../evidence/changes.csv)，最后对照协议、PMIC 和主板网表。颗粒手册能解释 MR 位义，全志 TPR 编码还要靠对应版本的实现确认。
+验证顺序是先查[实际入口参数](../zh-CN/02-boot0.md)，再查[读取位置](../evidence/reads.csv)和[单变量改动](../evidence/changes.csv)，最后对照协议、PMIC 和主板网表。颗粒手册能解释 MR 位义，全志 TPR 编码还要靠对应版本的实现确认。
 
 <a id="shared"></a>
 

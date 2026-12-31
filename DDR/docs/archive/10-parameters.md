@@ -1,4 +1,4 @@
-[目录](../README.md) · [供电与固件版本](09-power.md) · [社区训练](11-training.md) · [问题索引](12-discussion.md) · [English](en/power-and-training.md)
+[目录](../zh-CN/README.md) · [供电与固件版本](09-power.md) · [社区训练](11-training.md) · [问题索引](12-discussion.md) · [English](en/power-and-training.md)
 
 # 10 V0.601 的 32 项输入，哪些固定，哪些可调？
 

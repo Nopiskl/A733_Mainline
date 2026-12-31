@@ -1,4 +1,4 @@
-[入口](../README.md) · [初始化调用链](../03-init.md) · [下一章 MR 和 TPR](05-mr-tpr.md)
+[入口](../zh-CN/README.md) · [初始化调用链](../zh-CN/03-init.md) · [下一章 MR 和 TPR](05-mr-tpr.md)
 
 # 04 A733 V0.601 的 32 词输入表
 

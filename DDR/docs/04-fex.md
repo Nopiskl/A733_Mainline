@@ -1,69 +1,71 @@
-# 04　LPDDR5 的 sys_config.fex 里，32 个参数分别管什么？
+# 04 What each of the 32 LPDDR5 words in sys_config.fex controls
 
-以全志 [PRO3 的主参数组](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/pro3/sys_config.fex#L118-L150) 为例，表里有 32 个字，普通 SD Boot0 的 V0.601 在这次初始化中读了 **24 个**，向其中 **4 个**写过数据。那 4 个字只有一个与保存训练结果的开关直接相关。真正按通道、Rank 和数据线分开的训练读数，存放在这张表后面。
+[English contents](README.md) · [简体中文](zh-CN/04-fex.md)
 
-### FEX 中有两个很容易认错的名字
+With [Allwinner's main PRO3 group](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/pro3/sys_config.fex#L118-L150), V0.601 in the standard SD Boot0 read **24 of the 32 words** and wrote to **four**. Only one of the four directly controls saving training results. The individual channel, rank and lane readbacks live beyond the table.
 
-`[dram_para2]` 和 `dram_para2 = 0x1001` 经常出现在相邻几行里。带方括号的是一整组板级配置。等 Boot0 选中这一组，里面仍然从 `dram_clk` 开始排 32 个字。没有方括号的 `dram_para2` 是这 32 个字里的第 8 个，放的是位宽、Rank 和容量相关信息。选择第 2 组与配置两个 Rank 之间没有直接的编号关系。
+### Two easy naming traps in FEX
 
-再比如 `dram_mr14` 和 `dram_tpr14`。前者用 LPDDR5 的 MR14 编码向颗粒提供 DQ 接收参考电压初值，后者只是全志给一项配置起的名字。A733 这里可以读到 MR14，却根本没有读 TPR14。不能因为后面的数字相同就把这两个字段放在一起解释。
+`[dram_para2]` and `dram_para2 = 0x1001` can appear just a few lines apart. Brackets identify an entire board profile containing 32 words starting with `dram_clk`. Without brackets, `dram_para2` is the eighth word inside that profile. It describes width, ranks and capacity. Selecting group 2 has no inherent connection to selecting two ranks.
 
-取 `dram_mr14` 走一遍还能看到更实际的区别。在 32 项里它是从 0 开始数的第 18 项，离 `buf` 起点 `18 × 4 = 0x48` 字节。组装训练消息时，ARM 把这个输入扩展到 DMEM 的 `+0x76` 和 `+0x7a` 两组槽中。训练结束以后，回读的数据又存到 `buf+0xc8` 和 `buf+0xcc`。同一个 MR 的表中输入、固件输入和保存结果用了三套位置。[消息位置](evidence/dmem.csv)和[保存布局](07-training.md#save)必须配合起来看。
+Likewise, `dram_mr14` uses the LPDDR5 MR14 encoding to supply an initial DQ receiver reference voltage to the chip. `dram_tpr14` is an Allwinner parameter name. The A733 reads MR14 here and skips TPR14 entirely. The shared suffix tells us nothing about their functions.
 
-## 一张表里为什么同时有读、覆盖和写回？
+Follow `dram_mr14` through the buffers. Slot 18, counting from zero, is `18 × 4 = 0x48` bytes from `buf`. ARM expands that input into two sets of DMEM slots at `+0x76` and `+0x7a`. After training, readbacks land at `buf+0xc8` and `buf+0xcc`. One MR has three sets of locations for table input, firmware input and saved output. Compare the [message offsets](evidence/dmem.csv) with the [save layout](07-training.md#save).
 
-例如 `dram_mr2=0`。库先读这个字，强制置两位，参数区变成 `0x88`，训练消息也收到 `0x88`。换成 `dram_mr17=6`，库同样读取输入，却只在组装消息时把其中两个槽变为 `0x2e`。如果只比较函数调用前后的参数表，就会漏掉后一种处理。
+## Reading, overriding and writing back are separate operations
 
-下表的序号对应 `((uint32_t *)buf)[序号]`，每项四字节。MR 的位定义和参考电压查表依据是 [JESD209-5C 第 6.3.1 节](https://studylib.net/doc/28318785/jedec-jesd209-5c%EF%BC%9A2023-low-power-double-data-rate-5-lpddr5-)，读取和覆盖情况来自 V0.601 的 ARM 侧回放。**✅** 表示这次运行读到了该字段，**✅ 条件** 表示在 PRO3 这次会读，换一种启动状态可能跳过。**❌** 表示这次未读。末列的 **✅** 是 V0.601 在这次运行中对前 32 个字的实际写入，横线表示未写。MR 的消息字节和容量高半字采用十六进制。表内的“消息”指启动训练前的 PHY 输入，不能直接当成颗粒上最终回读的 MR 值。
+With `dram_mr2=0`, the library reads the word and forces two bits. The word in the buffer becomes `0x88`. The training message also receives `0x88`. With `dram_mr17=6`, it reads the word but changes only two message slots to `0x2e`. Comparing the buffer before and after the call would miss that second operation.
 
-每一行都可以在[同一份 PRO3 主组的 32 项访问记录](evidence/pro3-parameters.csv)里按 `slot` 查到。头 32 行属于同一次启动，最后三行只改变 TPR10 做对照。比如槽号 `25` 对应 `dram_tpr3`，三个读点分别落在调压、PHY 配置和数据线重映射函数里。单看原理图能解释调压那一次，解释不了后两次。
+Each index means `((uint32_t *)buf)[index]`, four bytes per word. MR fields and reference voltages follow [JESD209-5C section 6.3.1](https://studylib.net/doc/28318785/jedec-jesd209-5c%EF%BC%9A2023-low-power-double-data-rate-5-lpddr5-). The read and override columns describe the V0.601 ARM replay. **✅** means read on this run. **✅ conditional** means read here but skipped in some other boot states. **❌** means unread here. In the last column **✅** marks an observed write to the base 32 words by V0.601. A dash means no write. MR message bytes and capacity halfwords are hexadecimal. “Message” refers to the PHY input before training. The final MR readback can differ.
+
+Find any row by `slot` in the [PRO3 access trace](evidence/pro3-parameters.csv). The first 32 rows share one boot. The last three vary only TPR10. Slot `25`, `dram_tpr3`, has three read sites in voltage selection, PHY configuration and data remapping. The schematic explains the first of these. Following the code explains the other two.
 
 <a id="basic"></a>
 
-| 序号 | sys_config 字段 | PRO3 输入 | 读取 | 含义及可改变的行为 | 库如何取值或覆盖 | 原参数区与另存结果 |
+| Slot | sys_config field | PRO3 input | Read | Meaning and effect | How the library handles it | Base word and saved results |
 | ---: | --- | --- | :---: | --- | --- | --- |
-| 0 | `dram_clk` | `0x00000960` | ✅ | 目标频率，单位 MHz。影响 PLL、控制器时序及 PHY 训练速率。单频 `1800 → 2400` 时消息速率从 3600 变为 4800 MT/s，MR1、MR2 仍为 `0x80/0x88`。多频还要看 TPR2 | 按频点分频，消息速率另有下限 | — |
-| 1 | `dram_type` | `0x00000009` | ✅ | `9` 表示 LPDDR5。协议选择同时决定供电分支、DDRC 配置、加载的 PHY 固件和 MR 编码。 | 本路径未改写协议号 | — |
-| 2 | `dram_dx_odt` | `0x0e0e0e0e` | ✅ | SoC 读数据时的接收端接。低到高 4 个字节对应 DBYTE0～3，每字节只取低 4 位。`0x0e0e0e0e` 表示四组都取 E | 掩码 `0x0f0f0f0f`，初始端接码 | — |
-| 3 | `dram_dx_dri` | `0x0f0f0f0f` | ✅ | SoC 写数据时的输出驱动。取位同上。`0x0f0f0f0f` 表示四组都取 F。改变某个字节的低 4 位会改变对应数据组的驱动配置 | 掩码 `0x0f0f0f0f`，初始驱动码 | — |
-| 4 | `dram_ca_dri` | `0xec030e0f` | ✅ | 命令地址驱动，两个 PHY 实例共用。`[3:0]`、`[11:8]`、`[17:16]`、`[27:24]`、`[31:28]` 在 `0xec030e0f` 中依次为 F、E、3、C、E。最后一组相关寄存器在后续 PIE 装载阶段又被清零 | 掩码 `0xff030f0f`，PIE 阶段部分清零 | — |
-| 5 | `dram_para0` | `0x00000000` | ❌ | 表内占位。在这条路径中没有观察到它参与容量或时序计算。 | 无可见作用 | — |
-| 6 | `dram_para1` | `0x0000a10a` | ✅ | `[3:0]` 等效列位数，`[11:4]` 行位数，`[13:12]` Bank 位数，`[15:14]` Bank Group 位数。`0xa10a` 对应列 10、行 16、BA 2、BG 2。其余不变，少一行地址位，计算容量减半 | 按位域生成 ADDRMAP，扫描时可更新 | 此组未写，扫描时可更新 |
-| 7 | `dram_para2` | `0x00001001` | ✅ | 在当前消息中 bit 0 置 1 时 CH0 宽度为 16，清零时为 32。bit 12 在样本中为 0 表示单 Rank，为 1 表示双 Rank。bit 31 置 1 时直接取 `[30:16]` 为 MiB。正常计算时库将容量填回高半字 | 强制容量或按组织重算，两者择一 | ✅ 高半字 `2000`，即 8192 MiB |
-| 8 | `dram_mr0` | `0x00000000` | ❌ | 涉及颗粒能力，填表无法增加颗粒支持的功能 | 跳过此项 | — |
-| 9 | `dram_mr1` | `0x00000000` | ✅ | `[7:4]` 是写延迟 WL 档，能改其中的 `[6:4]`。`[3]` 选择差分或单端 CK。`[2:0]` 是只读能力位，改动即使进入消息也无法开启能力 | 强制 bit 7，`00 → 80` | ✅ 置 bit 7，训练前 |
-| 10 | `dram_mr2` | `0x00000000` | ✅ | `[3:0]` 选读延迟 RL 和读突发结束到预充电的间隔，`[7:4]` 选写恢复时间 nWR。只有 `[2:0]` 和 `[6:4]` 可变。编码需结合频率比和工作模式解读 | 强制 bit 7、3，`00 → 88` | ✅ 置 bit 7、3，训练前 |
-| 11 | `dram_mr3` | `0x00000006` | ✅ | `[2:0]` 颗粒下拉驱动 PDDS，`[4:3]` Bank 组织，`[5]` 写延迟组 A/B，`[6]` 读 DBI，`[7]` 写 DBI。DBI 控制数据总线反转。`06` 选 BG、Set A、关读写 DBI | 消息 `06 → 06` | — |
-| 12 | `dram_mr4` | `0x00000000` | ❌ | MR4 关联颗粒的温度和刷新信息。这项输入没有改变本路径的刷新配置。 | 跳过此项 | — |
-| 13 | `dram_mr5` | `0x00000000` | ❌ | 颗粒厂商 ID。填入厂商编号不能改变实际识别结果 | 跳过此项 | — |
-| 14 | `dram_mr6` | `0x00000000` | ❌ | 颗粒修订信息。填表不能模拟另一版颗粒 | 跳过此项 | — |
-| 15 | `dram_mr11` | `0x00000012` | ✅ | `[2:0]` 颗粒数据线 DQ 端接，`[3]` 非目标 Rank 端接，`[6:4]` 命令地址 CA 端接。普通 LPDDR5 的 `[7]` 保持 0。`12` 表示 DQ 档 2、CA 档 1、非目标端接关 | 消息 `12 → 12`，还参与 PHY 配置 | — |
-| 16 | `dram_mr12` | `0x00000044` | ✅ | `[6:0]` 选择颗粒判断 CA 高低电平的参考电压。`[7]` 用于字节选择，x16 器件用 0。按标准表 87，`0x44` 对应 VDDQ 的 44% | 消息初值 `44 → 44`，未见对应保存槽 | — |
-| 17 | `dram_mr13` | `0x00000000` | ✅ | `[7]` 选双路或单路 VDD2，0 为双路，1 为单路。`[6]` 命令总线训练模式，`[5]` 禁用数据掩码，`[4]` DMI 行为，`[2]` 输出 Vref 供测试，`[1:0]` 温度偏移。`[3]` 保留 | 消息 `00 → 00`，不控制 PMIC | — |
-| 18 | `dram_mr14` | `0x00000034` | ✅ 条件 | `[6:0]` 决定颗粒接收写数据的 DQ 参考电压。x16 的 `[7]` 决定高字节跟随 MR14 还是使用 MR15。走表路径时库用同一项填两组初值。`0x34` 按标准表 92 对应 VDDQ 的 36% | [分支选来源](05-mr-tpr.md#mr14)，首次 `34` 同填 MR14 和 MR15 | 原字不变，另存 8 字节回读 |
-| 19 | `dram_mr16` | `0x00000000` | ✅ | `[1:0]` 指定往哪个频率工作点 FSP 写参数，`[3:2]` 选当前工作点，`[5:4]` 命令总线训练，`[6]` Vref 快速响应，`[7]` 训练采样相位。保存时另发固定值 | 初值 `00`，保存期间另发 `05`、`04` | — |
-| 20 | `dram_mr17` | `0x00000006` | ✅ | `[2:0]` 告诉颗粒 SoC 端接档，供输出高电平校准使用。`[3]`、`[4]`、`[5]` 分别禁用 CK、CS、CA 端接。`[7:6]` 用于 x8 字节模式，x16 颗粒忽略。第 2、4 个消息字节额外置位 `0x28` | 第 2、4 槽强制置 `0x28`，得到 `06 2e 06 2e` | — |
-| 21 | `dram_mr22` | `0x00000000` | ✅ | `[5:4]` 写链路 ECC，`[7:6]` 读链路 ECC。每组 `00` 关、`01` 开，低 4 位保留。需主控和颗粒配套支持，不能据此判断颗粒内部 ECC | 消息 `00 → 00` | — |
-| 22 | `dram_tpr0` | `0x00004040` | ✅ | `[16]` 为 0 时前两路稳压器一起请求 1080 mV，为 1 时一起请求 1200 mV。`0x4040 → 0` 请求不变，`0x4040 → 0x14040` 才切档。没有独立的 ELDO1 电压字段 | 仅 bit 16 选两个[固定电压档](09-power.md) | — |
-| 23 | `dram_tpr1` | `0x00000000` | ✅ | `[31]` 为 1 时跳过 `save_phy_2d_training_result`，还会改变 MR14/15 的来源。仍会启动 PHY 固件。为 0 时，能否保存还要看 `TPR10[29]` | bit 31 影响取值和是否再保存 | 库未写，U-Boot 更新时置 bit 31 |
-| 24 | `dram_tpr2` | `0x170b0703` | ✅ 条件 | 低到高四个字节对应 P0～P3，每字节取低 5 位作分频码。`TPR13[2]=0` 时修改本项不增加频点 | 每字节只取低 5 位，单频不用 | — |
-| 25 | `dram_tpr3` | `0x00003800` | ✅ | `[15:8]` 设 VDDQ 请求，`[19:16]` 选数据线映射，`[20]` 切换 PMIC 通道。LPDDR5 的此段供电代码跳过低 8 位。同一字还保留板级布线信息 | 第三路按 10 mV 计，值为零回退 500 mV | — |
-| 26 | `dram_tpr6` | `0x00003514` | ✅ | PHY 初值。`0x3514 → 0x3414` 会改变 P0 的 156 个地址，`0x3514 → 0x3515` 没有相同效果。具体电气单位未确认。 | 取 `[14:8]`，复用时部分 PHY 写值被历史数据替代 | 原字不变，另存 72 个读数 |
-| 27 | `dram_tpr10` | `0x325f0000` | ✅ | `[28:16]` 训练步骤，`[29]` 初值和保存，`[30]` 保存后是否保留 bit 29，`[31]` 同时影响 DFI 时序、训练消息和 MR15 的取值。 | 步骤为零时，F 将 `0x031f` 填回参数字的 `[28:16]`，高位另控来源和时序 | ✅ 保存后变 `0x125f0000` |
-| 28 | `dram_tpr11` | `0x00000000` | ❌ | 单独改值后未见软件输出变化。具体用途未确认 | 无可见作用 | — |
-| 29 | `dram_tpr12` | `0x00000000` | ❌ | 单独改值后未见软件输出变化。具体用途未确认 | 无可见作用 | — |
-| 30 | `dram_tpr13` | `0x00000065` | ✅ | `[0]` 跳过扫描，`[2]` 多频，`[6]` 第二通道，`[15:14]` 对应两个扫描标志，`[18:16]` 影响特殊容量和映射。 | 按位选择流程，[扫描后可改标志](05-mr-tpr.md#freq) | 此组未写，扫描可写 |
-| 31 | `dram_tpr14` | `0x00000000` | ❌ | 单独改值后未见软件输出变化。和用于 DQ 参考电压的 `dram_mr14` 无关 | 无可见作用 | — |
+| 0 | `dram_clk` | `0x00000960` | ✅ | Target clock in MHz. Drives the PLL, controller timings and PHY training rate. A single-state change from 1800 to 2400 raises the message rate from 3600 to 4800 MT/s with MR1/MR2 still `0x80/0x88`. Multiple states also use TPR2. | Per-state division and a separate message rate floor | — |
+| 1 | `dram_type` | `0x00000009` | ✅ | `9` selects LPDDR5. The protocol determines the voltage path, controller setup, PHY firmware and MR encodings. | Type unchanged here | — |
+| 2 | `dram_dx_odt` | `0x0e0e0e0e` | ✅ | SoC receiver termination during reads. Bytes from low to high select DBYTE0 through DBYTE3. Only each low nibble counts. `0x0e0e0e0e` selects E throughout. | Initial ODT codes, mask `0x0f0f0f0f` | — |
+| 3 | `dram_dx_dri` | `0x0f0f0f0f` | ✅ | SoC output drive during writes. Same byte layout. `0x0f0f0f0f` selects F throughout. A low nibble changes the corresponding data group. | Initial drive codes, mask `0x0f0f0f0f` | — |
+| 4 | `dram_ca_dri` | `0xec030e0f` | ✅ | Command/address drive shared by two PHY instances. `[3:0]`, `[11:8]`, `[17:16]`, `[27:24]` and `[31:28]` of `0xec030e0f` are F, E, 3, C and E. PIE loading later clears registers associated with the last group. | Mask `0xff030f0f`, partially cleared during PIE loading | — |
+| 5 | `dram_para0` | `0x00000000` | ❌ | Occupies a slot. No observed role in capacity or timing on this path. | No visible effect | — |
+| 6 | `dram_para1` | `0x0000a10a` | ✅ | `[3:0]` effective column bits, `[11:4]` row bits, `[13:12]` bank bits, `[15:14]` bank group bits. `0xa10a` gives 10, 16, 2 and 2. Removing one row bit halves calculated capacity, all else equal. | Generates ADDRMAP fields. Scanning can update this word. | Unchanged here, writable during scans |
+| 7 | `dram_para2` | `0x00001001` | ✅ | In these messages bit 0 set gives CH0 width 16, clear gives 32. Bit 12 selects one rank when clear and two when set. Bit 31 selects an explicit size in MiB from `[30:16]`. Otherwise the computed size fills the upper half. | Override or compute from geometry | ✅ Upper half `2000`, or 8192 MiB |
+| 8 | `dram_mr0` | `0x00000000` | ❌ | Device capabilities. A table value cannot add hardware features. | Skipped | — |
+| 9 | `dram_mr1` | `0x00000000` | ✅ | `[7:4]` write latency (WL) code with `[6:4]` adjustable. `[3]` selects differential or single-ended CK. `[2:0]` describe read-only capabilities even if changed in the message. | Force bit 7, `00 → 80` | ✅ Bit 7 set before training |
+| 10 | `dram_mr2` | `0x00000000` | ✅ | `[3:0]` select read latency and the interval from read burst end to precharge. `[7:4]` select write recovery nWR. Only `[2:0]` and `[6:4]` can vary. Decode with the frequency ratio and operating mode. | Force bits 7 and 3, `00 → 88` | ✅ Bits 7 and 3 set before training |
+| 11 | `dram_mr3` | `0x00000006` | ✅ | `[2:0]` device pull-down drive strength (PDDS), `[4:3]` bank organization, `[5]` WL set A/B, `[6]` read DBI, `[7]` write DBI. `06` selects bank groups, set A and no data bus inversion in either direction. | Message `06 → 06` | — |
+| 12 | `dram_mr4` | `0x00000000` | ❌ | Device temperature and refresh information. This input did not change the refresh configuration here. | Skipped | — |
+| 13 | `dram_mr5` | `0x00000000` | ❌ | Manufacturer ID. Entering an ID cannot change the device's identity. | Skipped | — |
+| 14 | `dram_mr6` | `0x00000000` | ❌ | Device revision. Editing the field cannot emulate another silicon revision. | Skipped | — |
+| 15 | `dram_mr11` | `0x00000012` | ✅ | `[2:0]` device DQ termination, `[3]` non-target rank termination, `[6:4]` CA termination. Keep `[7]` at 0 for standard LPDDR5. `12` selects DQ code 2, CA code 1 and non-target termination off. | Message `12 → 12`. Also affects PHY setup. | — |
+| 16 | `dram_mr12` | `0x00000044` | ✅ | `[6:0]` set the CA receiver threshold. `[7]` selects the byte, 0 for x16. Standard table 87 maps `0x44` to 44% of VDDQ. | Initial message `44 → 44`. No matching save slot found. | — |
+| 17 | `dram_mr13` | `0x00000000` | ✅ | `[7]` VDD2 supply mode, 0 dual and 1 single. `[6]` command bus training, `[5]` data mask disable, `[4]` DMI behavior, `[2]` Vref test output, `[1:0]` temperature offset. `[3]` reserved. | Message `00 → 00`. No PMIC control. | — |
+| 18 | `dram_mr14` | `0x00000034` | ✅ conditional | `[6:0]` set device DQ Vref for writes. On x16, `[7]` determines whether the upper byte follows MR14 or uses MR15. One table word supplies both initial values. Table 92 maps `0x34` to 36% of VDDQ. | [Source selection](05-mr-tpr.md#mr14) initially fills MR14 and MR15 with `34` | Word unchanged, eight readback bytes stored separately |
+| 19 | `dram_mr16` | `0x00000000` | ✅ | `[1:0]` frequency set point (FSP) to write, `[3:2]` active FSP, `[5:4]` command bus training, `[6]` fast Vref response, `[7]` training sample phase. | Initial `00`. Save path separately issues `05` and `04`. | — |
+| 20 | `dram_mr17` | `0x00000006` | ✅ | `[2:0]` tell the device the SoC termination code for output-high calibration. `[3]`, `[4]` and `[5]` disable CK, CS and CA termination respectively. Bits `[7:6]` apply to x8 byte mode. An x16 part ignores them. The host also sets mask `0x28` in message bytes 2 and 4. | Second and fourth slots OR in `0x28`, giving `06 2e 06 2e` | — |
+| 21 | `dram_mr22` | `0x00000000` | ✅ | `[5:4]` write link ECC, `[7:6]` read link ECC. Each uses `00` for off and `01` for on. Low four bits reserved. Requires matching host and device support. On-die ECC is separate. | Message `00 → 00` | — |
+| 22 | `dram_tpr0` | `0x00004040` | ✅ | `[16]` clear requests 1080 mV on both first outputs, set requests 1200 mV. `0x4040 → 0` leaves requests unchanged. `0x4040 → 0x14040` switches both. No separate ELDO1 voltage field. | Bit 16 selects two [fixed levels](09-power.md) | — |
+| 23 | `dram_tpr1` | `0x00000000` | ✅ | `[31]` set skips `save_phy_2d_training_result` and changes the source of MR14/15. PHY firmware still runs. With the bit clear, saving also depends on `TPR10[29]`. | Bit 31 affects reuse and saving | Library leaves it alone. U-Boot sets bit 31 on update. |
+| 24 | `dram_tpr2` | `0x170b0703` | ✅ conditional | Bytes from low to high correspond to P0 through P3. The low five bits per byte encode divisors. With `TPR13[2]=0` changing this word adds no states. | Five bits per byte, skipped for a single state | — |
+| 25 | `dram_tpr3` | `0x00003800` | ✅ | `[15:8]` VDDQ request, `[19:16]` data routing, `[20]` regulator mapping. The LPDDR5 voltage code skips the low byte. This word also describes board wiring. | Third request in 10 mV units, zero defaults to 500 mV | — |
+| 26 | `dram_tpr6` | `0x00003514` | ✅ | Initial PHY code. `0x3514 → 0x3414` changes 156 addresses at P0. `0x3514 → 0x3515` does not have that effect. Physical units remain unconfirmed. | Uses `[14:8]`. Saved values overwrite some initial writes during reuse. | Word unchanged, 72 readbacks stored separately |
+| 27 | `dram_tpr10` | `0x325f0000` | ✅ | `[28:16]` training steps, `[29]` initial values and saving, `[30]` retain bit 29 after saving, `[31]` DFI timing, training message and MR15 source. | With zero steps, F writes `0x031f` back into `[28:16]`. Upper bits separately affect source and timing. | ✅ Becomes `0x125f0000` after saving |
+| 28 | `dram_tpr11` | `0x00000000` | ❌ | Changing this word alone produced no observed change in software outputs. Purpose unconfirmed. | No visible effect | — |
+| 29 | `dram_tpr12` | `0x00000000` | ❌ | Changing this word alone produced no observed change in software outputs. Purpose unconfirmed. | No visible effect | — |
+| 30 | `dram_tpr13` | `0x00000065` | ✅ | `[0]` skip probing, `[2]` multiple states, `[6]` second channel, `[15:14]` scan flags, `[18:16]` special density and mapping. | Selects paths by bit. [Scanning can update flags](05-mr-tpr.md#freq). | Unchanged here, writable during scans |
+| 31 | `dram_tpr14` | `0x00000000` | ❌ | No observed effect when varied alone. Separate from the DQ voltage input `dram_mr14`. | No visible effect | — |
 
-## 为什么还有 23 项和 22 项的结果？
+## Why do some traces show 23 or 22 reads?
 
-[A7A、PRO3、PERF1 与单频样本的读取记录](evidence/training-paths.csv)里，A7A 的第 0、1、2、3、7 组与 PRO3 主组都跑四轮，未读的都是 `PARA0、MR0、MR4、MR5、MR6、TPR11、TPR12、TPR14`。Rayson 单频样本少读 `TPR2`，共 23 项。PERF1 单频样本还跳过了 `MR14`，共 22 项，也没有进入保存函数。能否读取由程序分支决定，参数表的长度始终为 128 字节。
+In the [access records](evidence/training-paths.csv), A7A groups 0, 1, 2, 3 and 7 and the main PRO3 group all run four states. Each skips PARA0, MR0, MR4, MR5, MR6, TPR11, TPR12 and TPR14. The single-state Rayson sample also skips TPR2, leaving 23 words. Single-state PERF1 skips MR14 as well, reads 22 and never enters the save function. Branches change which words are read. The base table stays 128 bytes long.
 
-## 表里一个字被读过，是怎么查出来的？
+## How can we establish that a word was read?
 
-最初也可以只做两个实验，一次填原值，一次改成别的数字，再看看最后容量有没有变化。问题是，改了 MR11 或者参考电压，容量本来就可能完全一样。于是后来的实验把观察位置向前移到了函数读取输入的那一刻。
+One tempting test is to change a number and compare the final capacity. MR11 or a reference voltage can change while capacity stays exactly the same. So the experiments moved the observation point back to the instruction fetching the input.
 
-[训练实验的 buf 回调](tools/training.py#L55-L70)只监视从 `p` 开始的前 128 字节，读与写分别记录。一次访问可能只读一个字节，也可能一条指令带回相邻的两个参数，所以只计算起始地址会遗漏后一项。用 C 表示，记录时按下面的范围展开。
+The [buffer callback](tools/training.py#L55-L70) watches only the first 128 bytes from `p`, logging reads and writes separately. One instruction might fetch a single byte or span two neighboring parameters. Counting just the starting address would miss the second slot. The C equivalent expands the range as follows.
 
 ```c
 unsigned first = (address - buf_base) / 4;
@@ -76,55 +78,55 @@ for (unsigned i = first; i <= last; ++i) {
 }
 ```
 
-这能说明某个槽位被取过。进一步要判断哪些位有用，就得看执行这条访问的指令后面是怎么移位、取掩码和判断的，最后再改一个位验证输出。以[单频样本的访问位置](evidence/reads.csv)为例，`dram_para1` 出现在地址映射函数、容量计算函数和入口的打印附近，三处用途就不同。一处决定控制器怎样解释主机地址，一处计算返回值，剩下的一处只为了显示。只看到一条 `ldr` 还不能给它定性。
+This establishes that a slot was fetched. To determine which bits matter, follow the shifts, masks and tests and change one bit to check the output. In the [single-state access trace](evidence/reads.csv), `dram_para1` appears in address mapping, capacity calculation and logging near the entry point. One site controls host address decoding, one computes a return value and one prints information. A lone `ldr` cannot distinguish them.
 
-另一个有用的对照是未读项。在各自的基准上单独翻转 `0x01010101`，再比较调压请求、控制器写入、训练前消息、切频命令、保存次数和返回容量，才能把“没有影响”说得具体些。[单项改值记录](evidence/changes.csv)中，MR0、4、5、6 看不到这些变化，MR1 和 MR2 只改 bit 0 却马上改变消息。未读的槽仍然占着四个字节，后面的字段按固定偏移解释，把它们从结构中删掉会让后续读取全部错位。
+Another control is to XOR one word at a time with `0x01010101` and compare voltage requests, controller writes, pre-training messages, switching commands, save counts and returned size. In the [individual changes](evidence/changes.csv), MR0, 4, 5 and 6 show no such differences. Changing just bit 0 of MR1 or MR2 immediately changes the message. Unread words still occupy four bytes. Removing them from the structure would shift all subsequent fields.
 
-## 为什么换了容量，一大半 MR 和 TPR 还是一样的？
+## Why do so many MR and TPR fields stay the same across capacities?
 
-只看 [A7A 的五组 LPDDR5 参数](evidence/matrix.csv)，其中有两组特别适合放在一起比较。第 0 组标注 4 GB，第 1 组标注 6 GB，14 个 MR 输入逐项相同。两组真正有差异的是 `PARA1` 和 `TPR13`。
+Among the [five A7A LPDDR5 profiles](evidence/matrix.csv), group 0 is labeled 4 GB and group 1 is labeled 6 GB. All 14 MR inputs agree. Only PARA1 and TPR13 differ.
 
-| 字段 | 第 0 组 | 第 1 组 | 对容量的影响 |
+| Field | Group 0 | Group 1 | Effect on capacity |
 | --- | --- | --- | --- |
-| PARA1 | `0xa0fa` | `0xa10a` | 行地址位从 15 增至 16，按二进制组织计算的容量先翻倍 |
-| PARA2 | `0x1001` | `0x1001` | 此处的通道位宽与 Rank 编码没变 |
-| TPR13 | `0x65` | `0x10065` | 第 1 组启用四分之三容量处理 |
-| 返回容量 | 4096 MiB | 6144 MiB | `4096 × 2 × 3 / 4 = 6144` |
+| PARA1 | `0xa0fa` | `0xa10a` | Row bits increase from 15 to 16, doubling the initial binary capacity |
+| PARA2 | `0x1001` | `0x1001` | Channel width and rank encoding stay the same |
+| TPR13 | `0x65` | `0x10065` | Group 1 applies three-quarter density |
+| Returned size | 4096 MiB | 6144 MiB | `4096 × 2 × 3 / 4 = 6144` |
 
-这里扩容改变的是控制器的地址组织。读写时 SoC 用什么档驱动 DQ、颗粒用哪种端接、控制器和颗粒启用什么协议模式，并不必然因为多了几 GiB 内存就一起改变。相反，换一个走线不同的板子，即使颗粒容量一模一样，电气配置也可能需要重新评估。
+This capacity change affects the controller's address organization. More memory need not change DQ drive strength, device termination or protocol modes. A board with different routing may need its electrical settings revisited even with identical capacity.
 
-把第 0、1、2、3、7 组的 **14 个 MR 加 10 个 TPR** 单独拿出来，就会发现下面三类情况。这一段的分母是 24 个 MR/TPR 字段，和前面从 32 个字里统计出 24 个读取项刚好数字相同，统计范围并不一样。
+Now count just the **14 MRs and ten TPRs** in groups 0, 1, 2, 3 and 7. The denominator here is 24 MR/TPR fields. The earlier count of 24 referred to words read out of all 32. The numbers happen to coincide.
 
-| 五组中的表现 | 字段 | 在这五组里是否读取 |
+| Across five groups | Fields | Read in those groups? |
 | --- | --- | --- |
-| 共 6 项随组变化 | MR11、14、17，TPR2、10、13 | 都读 |
-| 共 11 项原值完全相同 | MR1、2、3、12、13、16、22，TPR0、1、3、6 | 也都读 |
-| 共 7 项均填零且跳过 | MR0、4、5、6，TPR11、12、14 | 都未读 |
+| Six vary | MR11, 14, 17 and TPR2, 10, 13 | All read |
+| Eleven stay identical | MR1, 2, 3, 12, 13, 16, 22 and TPR0, 1, 3, 6 | All read |
+| Seven always zero and skipped | MR0, 4, 5, 6 and TPR11, 12, 14 | All unread |
 
-因此，看到某项在五张表里都填 0，仍然有两种可能。像 MR13，零本身就是会被送进消息的模式选择。像 MR5，这条路径没有从该槽取数据。只有把表间差异和读点记录合起来，才能区分这两种情况。
+A zero in every profile can mean two things. MR13 uses zero as a mode selection that goes into the message. MR5 is never fetched here. Comparing profiles and access sites together distinguishes the two.
 
-## 同一条 DQ 线为什么要配好几个参数？
+## Why does one DQ line need several settings?
 
-SoC 读数据时，驱动信号的是颗粒，强度看 MR3，SoC 接收端看 `dram_dx_odt`。SoC 写数据时，驱动信号的是 SoC，强度看 `dram_dx_dri`，颗粒端接看 MR11，判定高低电平的阈值看 MR14/15。CA 是另一组信号，还会用到 `dram_ca_dri`、MR11、MR12 和 MR17。这样分开后就能理解，改 MR11 不能代替改 SoC 的数据驱动。[96 次逐位对照](evidence/phy-bits.csv)能确定取位范围，仍不足以把所有 SoC 档位换算成欧姆。
+On reads the DRAM drives the line at a strength selected by MR3 and the SoC terminates it using `dram_dx_odt`. On writes the SoC drives it using `dram_dx_dri`. MR11 selects DRAM termination and MR14/15 set the input threshold. CA uses `dram_ca_dri`, MR11, MR12 and MR17. Changing MR11 cannot replace changing SoC output drive. The [96 bit tests](evidence/phy-bits.csv) establish the active fields, but cannot convert every SoC code to ohms.
 
-`PARA1` 里的 BA 和 BG 也不能只看它们相加得几位。以 LPDDR5 的 `0xa10a` 为例，改成 `0x610a` 减少一位 BG，控制器 `ADDRMAP4` 中对应的 BG_B1 变为未映射。即使强制容量字段给出原来的数字，地址线也不会因此多出一位。[寄存器定义的对照来源](../references/ddr54.md)
+The BA and BG fields in PARA1 also matter individually. Changing `0xa10a` to `0x610a` removes one BG bit and leaves BG_B1 unmapped in `ADDRMAP4`. Forcing the old capacity cannot add the missing address bit. [Register references](../references/ddr54.md)
 
-### 为什么那么多板子能共用 0x0e0e0e0e、0x0f0f0f0f 和 0xec030e0f？
+### Why do several boards share 0x0e0e0e0e, 0x0f0f0f0f and 0xec030e0f?
 
-先看头两个重复的数。把 `0x0e0e0e0e` 只翻转 bit 0，最低字节从 E 变成 F。对应的三个 PHY 半字地址 `0x10048、0x1004a、0x1004b` 的写值都从 `0x0e00` 变成了 `0x0f00`。这次再回到基准，只翻转 bit 4，写值没有变化。换成 bit 8，改变的变成了 `0x11048、0x1104a、0x1104b`。换句话说，最低字节负责第一组，第二个字节负责第二组，每个字节的高半部分又被过滤掉了。
+Flip bit 0 of `0x0e0e0e0e` and the low byte changes from E to F. Writes to PHY halfword addresses `0x10048`, `0x1004a` and `0x1004b` all change from `0x0e00` to `0x0f00`. Restore the baseline and flip bit 4. Nothing changes. Flip bit 8 instead and the affected addresses move to `0x11048`, `0x1104a` and `0x1104b`. Each byte controls its own group and the high nibble is discarded.
 
-[逐位记录](evidence/phy-bits.csv)里用的是 PHY 的半字地址。如果在 ARM 访问日志中直接搜 `0x10048` 会找不到它。这个寄存器在 CPU 侧是 `0x0a900000 + 2 × 0x10048 = 0x0a920090`。同样的方法把 `0x11048` 换成字节地址后，恰好相隔 `0x2000`，就是相邻 DBYTE 的间距。
+The [bit trace](evidence/phy-bits.csv) uses PHY halfword addresses. Searching the ARM log for `0x10048` will miss its CPU byte address, `0x0a900000 + 2 × 0x10048 = 0x0a920090`. Convert `0x11048` the same way and the gap is `0x2000`, the spacing between DBYTEs.
 
-`dram_dx_dri` 翻转 bit 0 时，第一组四处写值从 `0x0f0f` 变成 `0x0e0e`。`dram_ca_dri` 翻转 bit 0，则在 `0x30040` 和 `0x31040` 开始的两个 CA 实例里一起看到变化。这样才知道三个长得相似的十六进制数字，实际是分数据组和命令地址组配置的。
+Flipping bit 0 of `dram_dx_dri` changes four writes in the first group from `0x0f0f` to `0x0e0e`. Flipping bit 0 of `dram_ca_dri` affects both CA instances starting at `0x30040` and `0x31040`. The three similar-looking hex words control different groupings of data and command/address signals.
 
-这些值在多个公板配置里复用，说明几种方案采用了相同的 SoC 侧起始档位。SoC 的 PHY 相同、参考设计和负载相近时，确实有条件共用一组经验证的起点。至于某种新走线还能不能沿用，单从 FEX 里数出现次数就回答不了。`0x0e` 也不能直接解释成 14 Ω，更不能据此说换颗粒后训练一定会自动选出另一档。
+The reference boards share SoC starting codes. With the same PHY and similar layouts and loads, a validated starting point can be useful on several boards. Counting occurrences in FEX files cannot validate new routing. `0x0e` does not mean 14 Ω, and training is under no obligation to choose a new drive or termination code after a part change.
 
-## 训练结束，哪些值真的留下了？
+## What actually survives training?
 
-PRO3 主组在前 32 个字上一共执行了 18 次写入，只有四个字发生变化。`mctl_com_set_channel_timing` 对 MR1、MR2 各写八次，`init_DRAM` 对 TPR10 和 PARA2 各写一次。TPR10 记录保存后的选择，PARA2 的高半字是容量计算结果。若训练步骤为零，[还会多出一次来自 F 的写入](05-mr-tpr.md#tpr10)。它们都无法描述某一根线训练到了哪个位置。另存的 72 个 PHY 码和 8 个 MR 读数才包含细分结果，而且下次启动时按不同条件取用。
+The main PRO3 run made 18 writes to the first 32 words and changed four words. `mctl_com_set_channel_timing` wrote MR1 and MR2 eight times each. `init_DRAM` wrote TPR10 and PARA2 once each. TPR10 records the post-save choice and the upper half of PARA2 records capacity. A zero step mask causes [an extra write from F](05-mr-tpr.md#tpr10). None of these describes an individual lane's trained position. The 72 PHY codes and eight MR readbacks stored separately hold the detailed results, with different reuse conditions.
 
-在 24 项读到的输入里，**仅 MR14 和 TPR6 两项能追踪到对应的训练后回读**。MR12 只确认进入了 CA 参考电压初值，没有找到同类保存槽。余下 21 项里有 6 项涉及驱动和端接，6 项描述板级与颗粒配置，5 项控制协议时序或模式，4 项决定扫描、频率和保存流程。训练可以利用这些条件寻找可用的采样位置，没有证据说明它会替板子重选所有条件。
+Of the 24 inputs read, **only MR14 and TPR6 have corresponding post-training readbacks that we could trace**. MR12 supplies an initial CA reference without a comparable save slot. Of the other 21 fields, six concern drive and termination, six describe board and device configuration, five control protocol timing or modes and four govern scanning, frequency and saving. Training can search for a usable sampling point under those conditions. There is no evidence it can select all the conditions on the board's behalf.
 
-[哪些位会被覆盖](05-mr-tpr.md)解释了为什么相同的输入可以产生不同的消息，[训练与写回](07-training.md)解释了这些结果如何跨启动保留。
+[Forced bits and input selection](05-mr-tpr.md) explains how identical inputs can yield different messages. [Training and writeback](07-training.md) follows those results across boots.
 
-[原始参数矩阵](evidence/matrix.csv) · [消息字节](evidence/dmem.csv) · [MR14 来源实验](evidence/training-mr14.csv) · [目录](README.md)
+[Parameter matrix](evidence/matrix.csv) · [Message bytes](evidence/dmem.csv) · [MR14 source experiment](evidence/training-mr14.csv) · [Contents](README.md)

@@ -1,4 +1,4 @@
-[入口](../README.md) · [Rayson](06-rayson.md) · [下一章 复现](08-replay.md)
+[入口](../zh-CN/README.md) · [Rayson](06-rayson.md) · [下一章 复现](08-replay.md)
 
 # 07 主线、社区实现与 Radxa 的另一条启动路径
 
@@ -10,10 +10,10 @@
 | 社区 `upstream-v3-core-bringup` | SPL/XPL 在 [board.c](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/board/sunxi/board.c#L696) 调 `sunxi_dram_init`。由 [Makefile](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/arch/arm/mach-sunxi/Makefile#L29) 选 A733 驱动 | 可读的 ARM 主机实现，以静态表、条件修正、状态轮询、PMU 邮箱为主。参考 [Orange Pi 4 Pro 配置](https://github.com/InfernoEmbedded/u-boot/blob/32a54a0203d7ce45338cd9d76602633a5b3eec5b/configs/orangepi_4_pro_defconfig) |
 | 社区 `upstream-pmu` | [PMU 架构说明](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/doc/board/allwinner/a733-pmu.rst)、[训练调度器](https://github.com/InfernoEmbedded/u-boot/blob/57c2d3202c9d476c8f70ed2820b7d8d576b97651/arch/arm/mach-sunxi/pmu/pmu_train.c#L1684) | 独立的 ARC EM4 C 实现，可研究训练阶段和消息约定。没有证明与全志镜像代码相同 |
 | 社区 LP4 实验 | [Cubie A7Z](https://github.com/InfernoEmbedded/u-boot/blob/f41438a553e2a707dcc14b8e1247917171f75871/configs/cubie_a7z_defconfig) 与 [LP4 改动](https://github.com/InfernoEmbedded/u-boot/blob/f41438a553e2a707dcc14b8e1247917171f75871/arch/arm/mach-sunxi/dram_sun60i_a733.c#L332) | 较早分支，按实验实现看待。不能与另两条不同提交直接混作一次已验证构建 |
-| AW2501 | 普通预编译 Boot0 → V0.601 → `dram_size` | 当前 Rayson 的实际分析基准，见 [02](../02-boot0.md) |
+| AW2501 | 普通预编译 Boot0 → V0.601 → `dram_size` | 当前 Rayson 的实际分析基准，见 [02](../zh-CN/02-boot0.md) |
 | Radxa dlan17 | SPL 早期汇编装入 `ddr.bin`，C 入口接收容量 | 用于对比固件嵌入和其他版本行为 |
 
-这些分支尚未在当前工作中合并、构建并验证整套 SPL 固件。固定版本见 [01](../01-context.md)。
+这些分支尚未在当前工作中合并、构建并验证整套 SPL 固件。固定版本见 [01](../zh-CN/01-context.md)。
 
 [第 11 章](11-training.md)沿着训练调度器查看 CA 和 WCK/CK 实现，并核对 156 个 PHY 初值与 V0.601 的关系。[第 9 章](09-power.md#evidence)另列 Radxa R6 和 R9 的取样依据。
 

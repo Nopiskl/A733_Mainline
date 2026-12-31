@@ -1,4 +1,4 @@
-[入口](../README.md) · [MR 与 TPR](05-mr-tpr.md) · [下一章 社区实现](07-uboot.md)
+[入口](../zh-CN/README.md) · [MR 与 TPR](05-mr-tpr.md) · [下一章 社区实现](07-uboot.md)
 
 # 06 Rayson RS1G32LO5D2FDB-31BT 物料评审与下一步
 

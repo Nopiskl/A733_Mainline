@@ -1,10 +1,12 @@
-# 05　为什么改了 MR 和 TPR，训练时拿到的值有时没变？
+# 05 Why can an MR or TPR edit leave the training input unchanged?
 
-PRO3 的 `dram_mr2` 填的是 0。把它改成 8，训练前读出的 MR2 仍然是 `0x88`。但把同一项改成 1，马上就能在消息里看到 `0x89`。如果只在 `lpddr5_phyinit_F_loadDMEM` 入口打断点，会发现参数本身已经变了。要找改动的地方，得往前追到给控制器算时序的函数。
+[English contents](README.md) · [简体中文](zh-CN/05-mr-tpr.md)
 
-## MR 有哪些写死的地方？
+PRO3 sets `dram_mr2` to zero. Change it to 8 and the message still contains `0x88` just before training. Change it to 1 and you see `0x89`. Break at `lpddr5_phyinit_F_loadDMEM` and the parameter itself has already changed. To find the writer, go back to the function that computes controller timing.
 
-在 PRO3 的参数区，`dram_mr1` 和 `dram_mr2` 离开头分别有 36 和 40 个字节。下面几条指令都出自 `mctl_com_set_channel_timing`，左边是函数内偏移，`r5` 指向参数区。
+## Which MR bits does the library force?
+
+MR1 and MR2 sit 36 and 40 bytes into the PRO3 buffer. These instructions come from `mctl_com_set_channel_timing`. The numbers on the left are offsets in the function. `r5` points to the buffer.
 
 ```asm
 5c6   ldr    r3, [r5, #36]
@@ -15,18 +17,18 @@ PRO3 的 `dram_mr2` 填的是 0。把它改成 8，训练前读出的 MR2 仍然
 5d4   str    r3, [r5, #40]
 ```
 
-十进制的 136 就是 `0x88`。`orr` 把 bit 7 和 bit 3 置一，输入里这两位原来是 0 还是 1，结果都一样。于是 `0 | 0x88` 和 `8 | 0x88` 相同，而 `1 | 0x88` 多保留了 bit 0。看[写入顺序](evidence/pro3-parameters.csv)时会发现 `+0x5d4` 反复出现。PRO3 开了两个通道、四组时序，这两条存储指令各执行了八次。头一次就已经把值改完了，后面再做七次按位或，值不会继续增大。
+Decimal 136 is `0x88`. The `orr` sets bits 7 and 3 regardless of their previous state. Both `0 | 0x88` and `8 | 0x88` yield the same result, while `1 | 0x88` retains bit 0. The [write trace](evidence/pro3-parameters.csv) shows `+0x5d4` repeatedly. With two channels and four timing banks, each store runs eight times. The first sets the bits. Repeating the same OR seven times leaves them set.
 
-到了 F，`+0x178` 从已经改过的表里读半字，`+0x17a` 把它与自身左移 8 位的结果做或，`+0x17e` 截出低 16 位。随后连续两次写半字，消息的 `+0x5e…+0x61` 就都有了值。拿 `0x89` 来算，先得到 `0x8989`，落到内存里就是四个 `89`。所以在参数区只看到一个 MR2，到了消息里能找到四个。
+In F, `+0x178` reads a halfword from the modified buffer. At `+0x17a` it is ORed with itself shifted left by eight. `+0x17e` keeps the low 16 bits and two halfword stores fill message bytes `+0x5e…+0x61`. For `0x89` the intermediate result is `0x8989`. The four bytes are all `89`. That is how one MR2 word produces four message slots.
 
-下面用普通的单字节 MR 输入表示四个消息槽。`p` 指向 Boot0 的参数副本，`msg` 表示本轮训练的消息。两个对象分开写，就能看出为什么有的改动会留在原表里，有的只在某一轮消息里出现。
+The following C shows ordinary single-byte MR inputs. `p` points to Boot0's parameter copy and `msg` represents one round's message. Keeping them separate shows which changes persist in the buffer and which last for one message.
 
 ```c
-/* mctl_com_set_channel_timing，先原地修改参数 */
+/* mctl_com_set_channel_timing modifies the input words in place. */
 p->dram_mr1 |= 0x80;
 p->dram_mr2 |= 0x88;
 
-/* lpddr5_phyinit_F_loadDMEM，之后才装配这一轮的消息 */
+/* lpddr5_phyinit_F_loadDMEM builds this round's message later. */
 for (unsigned i = 0; i < 4; ++i) {
     msg->mr1[i]  = p->dram_mr1;
     msg->mr2[i]  = p->dram_mr2;
@@ -40,25 +42,25 @@ for (unsigned i = 0; i < 4; ++i) {
 }
 ```
 
-| 哪些 MR | 可以改变的部分 | 哪些地方受限制 |
+| MRs | What can change | What constrains it |
 | --- | --- | --- |
-| MR0、4、5、6 | 本路径未读它们的 FEX 槽 | 填入厂商编号或温度值不能改变器件自身的信息 |
-| MR1、2 | MR1 的 WL 档低三位和 CK 选择，MR2 的 `[6:4]`、`[2:0]` | 置位掩码分别为 `80`、`88`。MR1 低三位涉及只读能力。MR2 的 256 种输入只产生 64 种消息值 |
-| MR3、11、12、13、22 | 驱动、Bank 组织、DBI、端接、CA Vref、供电模式、链路 ECC 等编码可进消息 | 颗粒和控制器有各自的约束。改变消息不代表控制器同时重算时序，也不代表颗粒支持该模式 |
-| MR14、15 | DRAM 写入方向的接收参考电压，可由 MR14 同填，或由保存区分开提供 | 没有独立的 `dram_mr15`。P0 的来源受三个标志影响 |
-| MR16 | 初始的 FSP 和训练模式可变 | 保存时两次 MR16 命令固定为 `05` 和 `04`。即使输入改成 `42`，这两次也不变 |
-| MR17 | 第 1、3 槽保留输入，第 2、4 槽其余位可变 | 第 2、4 槽强制置 bit 3 和 5。`06` 变为 `06 2e 06 2e`，输入 `2e` 则四槽相同 |
-| MR10、18、19、20、28 | 这张表没有对应的独立项 | 所测 LPDDR5 消息依次填 `54、1c、10、02、04`。改 PMIC 的 VDDQ 请求也没有重算 MR19 |
+| MR0, 4, 5, 6 | The FEX slots are unread on this path | Filling in a vendor or temperature value cannot change the device's information. |
+| MR1, 2 | The lower three bits of the MR1 WL code and the CK selection. MR2 `[6:4]` and `[2:0]`. | OR masks `80` and `88`. MR1 bits 2–0 describe read-only capabilities. The 256 possible MR2 inputs produce 64 message values. |
+| MR3, 11, 12, 13, 22 | Drive, bank organization, DBI, termination, CA Vref, supply mode and link ECC codes reach the message. | Controller timings may stay unchanged. The device must support the requested mode. |
+| MR14, 15 | Write receiver references can start with a shared MR14 value or distinct saved values. | No independent `dram_mr15`. Three flags influence P0. |
+| MR16 | Initial FSP and training mode | Save commands always use `05` and `04`, even with input `42`. |
+| MR17 | Slots 1 and 3 preserve the input. Other bits remain adjustable in slots 2 and 4. | Slots 2 and 4 force bits 3 and 5. `06` becomes `06 2e 06 2e`. Input `2e` makes all four equal. |
+| MR10, 18, 19, 20, 28 | No separate fields in this table | The tested LPDDR5 message uses `54, 1c, 10, 02, 04` respectively. Changing the VDDQ request did not recompute MR19. |
 
-[消息字节对照](evidence/dmem.csv)给出了库送进 DMEM 的值。这里说“可以改变”指软件输出能变。例如 `MR11[6:4]` 非零时，PHY 配置还检查 `MR17[5]`。相反，把 MR17 从 `06` 改成 `86` 可以改变消息，但 x16 颗粒会忽略这个字节模式位。MR2 的另一个对照也很直观，PERF1 在相同的模拟训练反馈下，改了 MR2 后控制器最终快照仍相同。
+The [message bytes](evidence/dmem.csv) show what the library sends to DMEM. “Can change” means a software output changes. For instance, PHY setup also checks `MR17[5]` when `MR11[6:4]` is nonzero. Changing MR17 from `06` to `86` changes the message even though an x16 device ignores that byte-mode bit. In another control, changing MR2 on PERF1 left the final controller snapshot identical under the same simulated training feedback.
 
-还有一个打包细节。原指令会读半字再移位合并。上面的循环描述低八位正常输入，不能拿高字节单独指定另一颗器件。比如把 MR3 从 `0x0006` 改成 `0x0106`，消息从 `06 06 06 06` 变成 `06 07 06 07`，这来自相邻字节合并。
+There is a packing detail. The actual instructions read a halfword and merge shifted copies. The loop assumes normal eight-bit inputs. The higher byte cannot independently address another device. Changing MR3 from `0x0006` to `0x0106` turns `06 06 06 06` into `06 07 06 07` because adjacent bytes overlap in the OR.
 
 <a id="mr14"></a>
 
-## 为什么改 MR14，有时只影响前三轮？
+## Why can MR14 affect just the first three rounds?
 
-把 PRO3 的 MR14 留在 `0x34`，另在扩展区放入 `58 59 5a 5b 5c 5d 5e 5f` 八个标记。只要观察启动前的八个字节，就能区分它读了哪一份。[实际的五组消息](evidence/training-mr14.csv)可以还原成下列条件。
+Leave PRO3 MR14 at `0x34` and put eight markers, `58 59 5a 5b 5c 5d 5e 5f`, in the extension. The eight bytes before launch now reveal their source. The [five message tests](evidence/training-mr14.csv) give these conditions.
 
 ```c
 bool saved = (p->dram_tpr1 & BIT(31)) != 0;
@@ -72,25 +74,25 @@ if (fresh || (saved && pstate != 0)) {
     memcpy(msg->mr14, ext, 4);
     memcpy(msg->mr15, (p->dram_tpr10 & BIT(31)) ? ext : ext + 4, 4);
 }
-/* 两个标志均清零时，本段跳过 MR14/15 填充 */
+/* With both flags clear, this section skips filling MR14 and MR15. */
 ```
 
-| TPR1[31] | TPR10[29] | P1、P2、P3 | P0 | 成功后再保存 |
+| TPR1[31] | TPR10[29] | P1, P2, P3 | P0 | Save again on success |
 | ---: | ---: | --- | --- | --- |
-| 0 | 1 | 读表 | 读表 | 是 |
-| 0 | 0 | 跳过 | 跳过 | 否 |
-| 1 | 1 | 读表 | 读表 | 否 |
-| 1 | 0 | 读表 | 取扩展区 | 否 |
+| 0 | 1 | Table | Table | Yes |
+| 0 | 0 | Skip | Skip | No |
+| 1 | 1 | Table | Table | No |
+| 1 | 0 | Table | Extension | No |
 
-最后一行中，`TPR10[31]=0` 时 P0 得到八个不同的标记，置位后得到 `58 59 5a 5b 58 59 5a 5b`。只有 P0 的单频样本在这个条件下甚至不需要读取 MR14。第二行中消息留下零值，只能说明这段代码跳过了填充，无法由此推断颗粒的实际参考电压是零。
+In the last row, `TPR10[31]=0` delivers all eight distinct markers at P0. Setting it gives `58 59 5a 5b 58 59 5a 5b`. A single-state run with only P0 can skip reading MR14 altogether here. In the second row the message contains zeros because this code skipped the fill. That tells us nothing about the physical reference voltage.
 
-把这个条件放回换料的情形就好懂了。假定原来给 MR14 的是 `0x1d`，改成 `0x20`，并且这份改过的参数确实已经传到了 `init_DRAM`。首次启动按第一行走，四轮都能看到 `0x20`。如果在同一份参数里又恢复了上次保存的标志和数据，按第四行走，前三轮还是 `0x20`，恰好最后目标频点 P0 用的是旧的八字节。还有更早的一种情况，[Boot0 选参](02-boot0.md)时直接用了整块 Bootparam，刚刚改过的 FEX 连这次比较都没参加。三个现象都可能被描述成“改了没效果”，查起来却要在三个不同的地方看。
+Imagine changing MR14 from `0x1d` to `0x20` for a new part and confirming that the edited buffer reaches `init_DRAM`. On a fresh boot the first row delivers `0x20` four times. Restore the saved flags and data, and the last row delivers `0x20` for the first three rounds but the old eight bytes at the target state P0. There is an earlier possibility too. [Boot0 selection](02-boot0.md) may already have substituted an entire saved block before the new FEX value had a chance to participate.
 
 <a id="tpr10"></a>
 
-## TPR10 为什么从 0x325f0000 变成了 0x125f0000？
+## Why does TPR10 change from 0x325f0000 to 0x125f0000?
 
-同一个字里的训练步骤和保存策略互相独立。第一次执行时，库先做以下取位。
+The step selection and save policy occupy independent parts of one word. The library starts by extracting the steps.
 
 ```c
 uint16_t seq = (p->dram_tpr10 >> 16) & 0x1fff;
@@ -101,28 +103,28 @@ if (seq == 0) {
 msg->sequence_ctrl = seq;
 ```
 
-`0x325f0000` 和 `0x125f0000` 得出的步骤掩码都是 `0x125f`。差别在 bit 29，首次用新初值并允许保存，保存后若 bit 30 为零，库就清掉 bit 29。若改用 `0x725f0000`，bit 30 为一，保存完成后这个字仍是 `0x725f0000`。即使下次拿到了保存数据，也可以继续使用表中初值。
+Both `0x325f0000` and `0x125f0000` yield `0x125f`. The difference is bit 29. The first start uses fresh inputs and permits saving. After saving, the library clears bit 29 if bit 30 is zero. With `0x725f0000` bit 30 is set and the word stays `0x725f0000`. The next boot can keep using table values even if saved data is available.
 
-这里还有个很容易漏掉的副作用。把训练步骤清零，除了看到 DMEM 里有默认值，还能看到原来的参数表也被改了。为了把两次修改分开，我保持 PRO3 的 TPR1 为 0，只换了 TPR10。下表“无写入”表示在该指令位置没有执行存储。
+Clearing the steps has a side effect. The default goes to DMEM and back into the parameter buffer. To separate the two writes, leave PRO3 TPR1 at zero and vary only TPR10. A dash means that the indicated instruction did not store anything.
 
-| 传入的 TPR10 | F 的 `+0xfa` 写回 | 四轮各自收到的 SequenceCtrl | 保存之后 `init_DRAM+0xc2` 写回 | 函数返回时 |
+| Input TPR10 | F write at `+0xfa` | SequenceCtrl in each round | Post-save `init_DRAM+0xc2` write | On return |
 | --- | --- | --- | --- | --- |
-| `325f0000` | 无写入 | `125f` | `125f0000` | `125f0000` |
+| `325f0000` | — | `125f` | `125f0000` | `125f0000` |
 | `20000000` | `231f0000` | `031f` | `031f0000` | `031f0000` |
-| `00000000` | `031f0000` | `031f` | 无写入 | `031f0000` |
-| `60000000` | `631f0000` | `031f` | 无写入 | `631f0000` |
+| `00000000` | `031f0000` | `031f` | — | `031f0000` |
+| `60000000` | `631f0000` | `031f` | — | `631f0000` |
 
-最值得比较的是中间两行。它们在函数出口看到的 TPR10 完全相同，里面经历的事情却不同。第二行首次进 F 时把 `031f` 放回步骤字段，保留了允许保存的 bit 29。后面几轮再进 F 就有现成的步骤可读。保存结束后入口函数才清掉 bit 29。第三行一开始就没有允许保存，F 填完默认步骤后这个字再也没被写过，而且按前面的条件，MR14/15 的填充也跳过了。只拿最后的 `031f0000` 反推有没有保存过，会把这两种情况混在一起。[逐笔写入和四次 PMU 入口取样](evidence/pro3-parameters.csv)
+Compare the middle two rows. They finish with exactly the same word. In the second row F supplies `031f` while preserving the save permission in bit 29. Later rounds find the default already present. After saving, the entry function clears bit 29. The third row starts without that permission. F fills the default once and the MR14/15 fill is skipped too. A final `031f0000` alone cannot tell us whether the save ran. [Individual writes and samples at all four PMU entries](evidence/pro3-parameters.csv)
 
-这里模拟了 PMU 成功返回，所以能确认 ARM 怎样组织参数、选择保存路径。`031f` 这组步骤在某块实板上能否完成目标频率的训练，仍要看真实 PMU 的运行结果。
+PMU success was simulated here. That establishes the ARM decisions about input and saving. Whether `031f` can train a particular board at the target frequency requires actual PMU results.
 
-将步骤位改成 `0x121f` 可以改变下发的步骤，整个字段清零却会回退到 `0x031f`，训练仍然执行。bit 31 也有独立作用。PRO3 只把 `0x325f0000` 改成 `0xb25f0000`，消息 `+0x1c` 从 0 变为 `0x0f`，CH0/F0 的 `DFITMG0` 从 `0x032f0217` 变为 `0x03330217`。它还影响上面的 MR15 复制方式。现有证据不足以给这一位套上单一的模式名称。
+A selection of `0x121f` changes the requested steps. Zero falls back to `0x031f` and training still runs. Bit 31 has a separate effect. Changing only PRO3 `0x325f0000` to `0xb25f0000` takes message `+0x1c` from 0 to `0x0f` and CH0/F0 `DFITMG0` from `0x032f0217` to `0x03330217`. It also affects MR15 copying above. The evidence does not justify naming this bit after any single mode.
 
 <a id="freq"></a>
 
-## TPR2 和 TPR13 怎样决定跑几轮、跑多快？
+## How do TPR2 and TPR13 choose the rounds and rates?
 
-`TPR13[2]` 决定是否多频，TPR2 才决定多频时的分频。对应的频率与消息中的速率可以分两步计算。
+`TPR13[2]` enables multiple states. TPR2 supplies their divisors. Compute the clock and then the rate carried in the message.
 
 ```c
 unsigned mhz = p->dram_clk;
@@ -133,30 +135,30 @@ if (p->dram_tpr13 & BIT(2)) {
 unsigned rate_mts = (mhz < 800) ? 1600 : 2 * mhz;
 ```
 
-PRO3 的 `dram_clk=2400`，`TPR2=0x170b0703`。按执行顺序看，P1、P2、P3、P0 分别是 1200、800、400、2400 MHz。[消息速率](../analysis/dmem_deltas.csv)有 1600 MT/s 下限，所以中间两轮消息里的速率相同。`TPR13` 改成 `0x61` 后只有 P0，TPR2 再怎么改也不会增加频点。
+PRO3 has `dram_clk=2400` and `TPR2=0x170b0703`. In execution order P1, P2, P3 and P0 run at 1200, 800, 400 and 2400 MHz. The [message rate](../analysis/dmem_deltas.csv) has a 1600 MT/s floor, so the middle rounds report the same rate. Set TPR13 to `0x61` and only P0 runs regardless of TPR2.
 
-| TPR13 位 | 观察到的作用 |
+| TPR13 bit | Observed effect |
 | --- | --- |
-| 0 | 置位跳过组织探测，清零进入自动扫描。正式初始化仍会运行 |
-| 5 | `0x61 → 0x41` 在当前观察项没有差异，具体用途未确认 |
-| 6 | 影响 CH1 的宽度和 Rank 掩码。单频样本 `0x61 → 0x21`，CH1 两项清零，容量从 4096 变为 2048 MiB，但部分 CH1 寄存器仍有访问 |
-| 14、15 | 扫描开启时，bit 14 置位跳过 Rank 和位宽探测，仍探测容量。bit 15 为零且扫描成功时，库置上 `0x6003` 对应的位，再恢复多频选择 |
-| 18 至 16 | 正常计算容量时非零可触发四分之三容量。PRO3 分别只置 bit 16、17、18 都得到 6144 MiB，但 CH0 的 ADDRMAP1 依次为写 `0x3f16`、未见写入、写 `0x3f18`。得到的容量相同，地址映射仍有区别 |
+| 0 | Set to skip organization probing, clear for automatic scanning. Final initialization runs either way. |
+| 5 | `0x61 → 0x41` had no visible effect on the outputs checked. Purpose unknown. |
+| 6 | Affects CH1 width and rank mask. In the single-state test `0x61 → 0x21` cleared both and reduced 4096 to 2048 MiB. Some CH1 accesses remained. |
+| 14, 15 | When scanning, bit 14 skips rank and width probing but keeps the size probe. With bit 15 clear, a successful scan sets the bits in `0x6003` and then restores the multi-state selection. |
+| 18–16 | A nonzero value can select three-quarter capacity in the normal calculation. Setting 16, 17 or 18 alone on PRO3 gave 6144 MiB each time. CH0 ADDRMAP1 received `0x3f16`, no observed write and `0x3f18` respectively. Equal capacity can hide different maps. |
 
-## 剩下的 TPR 哪些会被训练改变？
+## Which other TPR values change during training?
 
-**TPR6** 提供一批 PHY 寄存器的初始码，`0x3514` 取出 `0x35`。有 [156 个地址](evidence/tpr6.csv)受影响，保存函数只读其中的 72 个。复用时，这 72 个地址先写初值，再被各自的历史值覆盖。原始 TPR6 保留不动。MR12 是 CA 参考电压初值，当前保存布局没有给它单列一个回读槽。仅凭某个量可参与训练，无法推出它跨启动保存。
+**TPR6** seeds a set of PHY registers. `0x3514` supplies `0x35` to [156 addresses](evidence/tpr6.csv). The save function reads only 72 of them. On reuse those locations first get the common value and then their individual saved codes. TPR6 stays intact. MR12 supplies initial CA Vref, but no separate readback slot was found. Participation in training alone cannot establish persistence.
 
-**TPR0 和 TPR3** 在训练前选择电压与通道。TPR3 还控制 DQ 映射。只从 `0x3200` 改成 `0x13200`，三次调压请求完全相同，P0 却有 26 个映射寄存器写值变化。已见代码区分映射字段等于 1 和其他值，不能据此推导有 16 套映射。[电压和选路的具体实现](09-power.md)
+**TPR0 and TPR3** select voltages and regulator channels before training. TPR3 also selects DQ mapping. With `0x3200 → 0x13200` all three voltage requests stay unchanged while 26 mapping registers change at P0. The observed code distinguishes mapping value 1 from the other values. It gives no basis for claiming 16 maps. [Voltage and routing details](09-power.md)
 
-**TPR11、TPR12、TPR14** 在上述 LPDDR5 样本中均未读取。整个训练流程依赖正确的协议、接线、工作电压和地址组织。训练能在已有的信号窗口里寻找采样位置，无法修复错误的接线映射，也不能把供电配置自动改回原理图的标称值。
+**TPR11, TPR12 and TPR14** went unread in these LPDDR5 samples. Training searches for a sampling point within an existing signal window. It depends on the protocol, routing, voltage and address organization. It cannot repair a wrong pin map or restore a rail to its schematic voltage.
 
-## 为什么不把这些都交给 FEX？
+## Why leave some of this outside FEX?
 
-拿 MR2 举例，表里允许改延迟编码，颗粒收到的命令、控制器安排数据到达的周期和 PHY 等待采样的时刻却都要对得上。假如仅仅把 MR2 某一位改掉，消息里确实出现了新值，但控制器还按原时序收数据，那就可能在错误的周期采样。前面 PERF1 的对照恰好说明，在相同反馈下改消息并不保证其余设置跟着变。
+Take MR2. A latency code can change in the table, but the DRAM command, the cycle when the controller expects data and the PHY sampling time must agree. Changing just the message could leave the controller sampling the wrong cycle. The PERF1 comparison illustrates why a changed message alone cannot establish that the other settings followed it.
 
-再看 MR16，初始状态可以从表里取，保存函数为了在特定状态下读取训练结果，还要自己按顺序发 `05` 和 `04`。这两个动作属于程序正在执行的流程。把它们都绑到同一个 `dram_mr16` 上，连先后两次要用不同数值都表达不了。TPR6 又是另一种取舍，板级参数给一批接收器共同的起点，真正分到每个接收器的码由后面的训练得到。
+MR16 shows another reason. The table can supply the initial state. During saving the program needs to issue `05` and `04` in order to read results under a particular state. One fixed `dram_mr16` input cannot express both operations. TPR6 makes another tradeoff. A board setting seeds many receivers and training can refine each individually.
 
-这些现象能解释把一部分选择放在板级表里、把另一部分留在程序里的好处。至于全志是否出于防止客户误改的考虑，代码里没有这样的说明。特别是 MR2 连某些可能不匹配的组合也照样放行，不能把这里的置位处理当成完整的配置合法性检查。
+These examples explain why board choices and program logic coexist. The code gives no direct account of whether Allwinner intended to prevent customer mistakes. MR2 still passes some potentially incompatible combinations through. Forcing bits provides only limited protection against an invalid configuration.
 
-[32 项全表](04-fex.md) · [社区静态表](06-community.md) · [保存与复用](07-training.md) · [目录](README.md)
+[All 32 words](04-fex.md) · [Community tables](06-community.md) · [Saving and reuse](07-training.md) · [Contents](README.md)

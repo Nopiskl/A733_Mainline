@@ -1,47 +1,49 @@
-# A733 的 LPDDR5 初始化
+# A733 LPDDR5 initialization
 
-Radxa 把板级参数写进一份已经带有 DDR 初始化代码的 Boot0。启动时，Boot0 先决定哪组数据有效，再调用 `init_DRAM`。这份代码既会改写收到的参数，也会把训练后读到的部分数据留在参数表后面。等 BSP U-Boot 运行起来，它还能把整个参数块存到卡上，改变下一次启动的输入。
+[DDR home](../README.md) · [简体中文](zh-CN/README.md) · [Short overview](en/README.md) · [Sources and input hashes](../references/README.md)
 
-## 从启动镜像到控制器
+Radxa patches board parameters into a Boot0 image that already contains DDR initialization code. At startup Boot0 decides which parameters to use and calls `init_DRAM`. By the time DRAM works, several of those parameters have changed. Another 80 bytes may have appeared after the table. BSP U-Boot can write the whole block to the card and change the input to the next boot.
 
-**[01　怎样在裸镜像中找到 libdram](01-context.md)**
+## From the boot image to the controller
 
-同一条调用在独立库里看着像递归，到了 SD 镜像却跳到 `0x10a2c`。从这四个字节开始，看怎样用重定位、调用关系和模拟运行确认函数的身份。
+**[01 Finding libdram in an A733 Boot0 image](01-context.md)**
 
-**[02　Radxa 的 Boot0 怎样调用到 libdram](02-boot0.md)**
+A call that looks recursive in the standalone object jumps to `0x10a2c` in the SD image. Start with those four bytes and use relocations, branch targets and emulation to establish which function runs.
 
-公开目录里有一个返回 0 的同名函数，普通 A7A 镜像却能启动。顺着打包规则找到实际被复制的文件，再看为什么串口选了第 2 组，进库的却可能是第 1 组。
+**[02 How Radxa Boot0 reaches libdram](02-boot0.md)**
 
-**[03　进入 init_DRAM 以后发生了什么](03-init.md)**
+The public tree contains a function that always returns zero. How does the A7A boot? Follow the packaging rule to the file it copies, then see why the serial log can say group 2 while the library receives group 1.
 
-沿 A7A 第 2 组的调用顺序，算出控制器为什么写 19、库为什么返回 8192 MiB。再让训练和自检分别失败一次，看看两次返回 0 之前各自做了什么。
+**[03 What happens inside init_DRAM?](03-init.md)**
 
-## 从 FEX 到训练固件
+Follow A7A group 2 to see why the controller gets a timing count of 19 and the caller gets 8192 MiB. Compare a failed training round with a failed memory check. Both return zero at different points in the sequence.
 
-**[04　LPDDR5 的 32 项完整参数表](04-fex.md)**
+## From FEX to the training firmware
 
-逐项对照 PRO3 原值、是否读取、哪些位真正生效、哪些值会被覆盖，以及改动最后留在哪里。
+**[04 All 32 LPDDR5 parameters in sys_config.fex](04-fex.md)**
 
-**[05　MR 和 TPR 哪些能改，哪些由库决定](05-mr-tpr.md)**
+For each PRO3 word, compare the original value, observed reads, effective bits, overrides and where any results end up.
 
-同样改一个字，有时改变消息，有时只改第一轮的初值，还有些位在进固件前就被补回。MR14、TPR10 和多频选择各有自己的条件。
+**[05 Which MR and TPR edits reach the PHY?](05-mr-tpr.md)**
 
-**[06　社区 U-Boot 的静态表怎样交给 PMU](06-community.md)**
+Some edits change the message. Others change only the starting values or get overwritten before the firmware runs. MR14, TPR10 and frequency selection each have their own conditions.
 
-从一条 `0x35` 的表项展开到 36 个 PHY 地址，再看 ARM 如何装入 ARC 程序和 262 字节训练消息。
+**[06 How community U-Boot uses static tables](06-community.md)**
 
-## 从本次训练到下次启动
+Expand one `0x35` entry into 36 PHY writes. Then follow ARM as it loads the ARC program and the 262-byte training message.
 
-**[07　训练结果怎样经过 U-Boot 写回和复用](07-training.md)**
+## From one training run to the next boot
 
-72 个 PHY 码和 8 个 MR 读数藏在 32 个参数之后。沿着两次启动追踪这 80 字节，就能看出为什么缓存命中后依然会启动 PMU。
+**[07 Saving and reusing training results through U-Boot](07-training.md)**
 
-**[08　原厂与社区 PMU 能否得出相同结果](08-pmu.md)**
+The 32 parameters are followed by 72 PHY codes and eight MR readbacks. Follow those 80 bytes across two boots to see why the PMU still runs on a cache hit.
 
-相同的训练消息只解决了输入问题。CA 窗口、WCK 对齐和控制器反馈能进一步说明两套实现已经对应到哪一步。
+**[08 Can community and vendor PMUs produce the same results?](08-pmu.md)**
 
-**[09　从 TPR0、TPR3 追到 PRO3 和 A7A 的供电](09-power.md)**
+Matching messages establish what goes in. CA window searches, WCK alignment and controller feedback show how far the comparison extends into the algorithms and outputs.
 
-ELDO1 在图纸上标 900 mV，代码请求 1080 mV，寄存器对应 1075 mV。沿着原理图和驱动可以分别解释这些差值。
+**[09 From TPR0 and TPR3 to the PRO3 and A7A power rails](09-power.md)**
 
-[原始参数矩阵](evidence/matrix.csv) · [参考来源](../references/README.zh-CN.md) · [English](en/README.md) · [旧版专题与实验归档](archive/README.md)
+The schematic labels ELDO1 at 900 mV. The code requests 1080 mV. Its register setting represents 1075 mV. Following the driver and the wiring explains each difference.
+
+[Profile matrix](evidence/matrix.csv) · [Controller analysis](../analysis/README.md) · [Boot0 analysis](../analysis/bsp_boot0/README.md) · [Archived studies and experiments](archive/README.md)

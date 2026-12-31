@@ -1,6 +1,8 @@
-# 02　Radxa 的 Boot0 是怎样调用到 libdram 的？
+# 02 How Radxa Boot0 reaches libdram
 
-打开 [nboot/main/boot0_main.c](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L73-L85)，有一段看起来很明确的代码。
+[English contents](README.md) · [简体中文](zh-CN/02-boot0.md)
+
+The DDR call in [nboot/main/boot0_main.c](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L73-L85) looks straightforward.
 
 ```c
 sunxi_bootparam_load();
@@ -11,23 +13,23 @@ sunxi_bootparam_load();
 #endif
 ```
 
-但往下翻 A733 的板级文件，马上会遇到两个疑问。明明是已经量产的板子，为什么公开配置里还定义着 `FPGA_PLATFORM`？就算把这个宏关掉，找到的 `init_DRAM` 怎么只有十几字节，最后还会返回 0？
+Two details in the A733 board files make it puzzling. Why does a production board still have `FPGA_PLATFORM` enabled in the public configuration? And after disabling it, why is `init_DRAM` only a handful of instructions long and guaranteed to return zero?
 
-这两处代码都没看错。问题出在我们默认了一个前提，认为手里的这份 Boot0 一定是由旁边的 `spl-pub` 目录现场编译出来的。**Radxa 的 AW2501 常规 A7A SD 打包直接使用全志预编译的 Boot0。** 这样一来，源码里选中了哪个分支，和已经打包的固件实际执行哪个函数，就需要分别确认。
+Both observations are accurate. The surprising part is the assumption that the adjacent `spl-pub` tree built the Boot0 we are examining. **Radxa's standard AW2501 SD target for the A7A uses a prebuilt Allwinner Boot0.** We have to check which branch the public sources select and which function the shipped image executes separately.
 
-## 从最后装到卡上的文件倒着找
+## Work back from the files installed on the card
 
-我先看的是 [Radxa 的安装脚本](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/setup/u-boot_setup-allwinner-a733.sh#L21-L28)。它分别取出 `boot0_sdcard.bin`、`boot0_ufs.bin` 和 `boot_package.fex`，各自有自己的写入位置。以这份脚本中的 512 字节扇区为单位，SD Boot0 从第 256 个扇区开始，换算成镜像内的字节位置就是 `0x20000`。后面的 `boot_package.fex` 从第 24576 个扇区开始。这个区别很有用，重新生成包含 U-Boot 的固件包，前面的 Boot0 代码完全可能没变。
+[Radxa's installer](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/setup/u-boot_setup-allwinner-a733.sh#L21-L28) puts `boot0_sdcard.bin`, `boot0_ufs.bin` and `boot_package.fex` at separate locations. With its 512-byte sectors, SD Boot0 starts at sector 256, or byte `0x20000` in the disk image. `boot_package.fex` starts at sector 24576. Rebuilding the later package that carries U-Boot can leave the earlier Boot0 code untouched.
 
-然后从[顶层 Makefile](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/Makefile#L5)的 `all`、[Makefile.extra 的 build](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/Makefile.extra#L29)、[产品列表](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L14)追到 [radxa-cubie-a7a 目标](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L275-L284)。这里要关注的是目标依赖的完整路径。省掉中间的变量后，实际会遇到三个很像的名字。
+Follow `all` in the [top-level Makefile](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/Makefile#L5) through [`build` in Makefile.extra](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/Makefile.extra#L29) and the [product list](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L14) to the [radxa-cubie-a7a target](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L275-L284). Look closely at the full paths. Once the variables are expanded, three similar names appear.
 
-| 文件 | 它是怎样来的 |
+| File | Where it comes from |
 | --- | --- |
-| `device-a733/bin/boot0_sdcard_sun60iw2p1.bin` | 仓库中已有的全志预编译模板 |
-| `spl-pub/nboot/boot0_sdcard_sun60iw2p1.bin` | 从公开的 nboot 代码单独构建得到的产物 |
-| `out/radxa-cubie-a7a/boot0_sdcard.bin` | A7A 产品目标要求生成的那个文件，安装脚本最终取用它 |
+| `device-a733/bin/boot0_sdcard_sun60iw2p1.bin` | Allwinner's prebuilt template already in the tree |
+| `spl-pub/nboot/boot0_sdcard_sun60iw2p1.bin` | Output of a separate build of the public nboot code |
+| `out/radxa-cubie-a7a/boot0_sdcard.bin` | A7A product output consumed by the installer |
 
-那第三个文件是从前面哪一个来的？[生成规则](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L101-L107)写得很具体。下方摘出决定输入来源的三行。
+Which of the first two supplies the third? These three lines from the [build rule](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L101-L107) settle it.
 
 ```makefile
 out/radxa-cubie-a7a/boot0_sdcard.bin: device-a733/configs/cubie_a7a/sys_config.bin
@@ -35,17 +37,17 @@ out/radxa-cubie-a7a/boot0_sdcard.bin: device-a733/configs/cubie_a7a/sys_config.b
 	tools/pack/pctools/linux/mod_update/update_boot0 $@ $< SDMMC_CARD
 ```
 
-`$@` 是刚生成的 `out/…/boot0_sdcard.bin`，`$<` 是第一个依赖 `sys_config.bin`。继续追这个依赖，[上面的 script 规则](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L79-L86)会把 [A7A 的 sys_config.fex](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7a/sys_config.fex) 转换为二进制参数。`cp` 先把已有 Boot0 复制到输出目录，`update_boot0` 再把板级参数写到这个副本中，后面还有 `update_chip`。这就把初始化程序和板级参数两个不同来源合到了一起。
+`$@` names the `out/…/boot0_sdcard.bin` target and `$<` names its first prerequisite, `sys_config.bin`. The earlier [script rule](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L79-L86) converts the [A7A sys_config.fex](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7a/sys_config.fex) into binary parameters. `cp` copies the existing Boot0 to the output directory. `update_boot0` patches the copy with the board parameters and `update_chip` runs afterward. This is where the code and board data come together.
 
-为什么还能搜到 `make -C spl-pub`？因为 [第 164 行](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L164-L170)确实另写了编译 nboot 的目标，只是它生成的是表中的第二个文件。还有一处 [LICHEE_DRAMLIB_PATH](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L178-L188) 也很像我们在找的链接命令，跟进去却是 ARISC 的构建，产物是 `scp.bin`。它并不能解释 ARM 侧 Boot0 是怎么接入 `spl_libdram/libdram` 的。Radxa 在 [2018.07-3 的变更记录](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/debian/changelog#L122-L128)中也专门记了一笔改用全志预编译 Boot0。
+Then why does a search find `make -C spl-pub`? [Line 164](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L164-L170) starts a separate target that builds the second file in the table. Another promising reference to [LICHEE_DRAMLIB_PATH](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/.github/local/Makefile.local#L178-L188) belongs to the ARISC build that produces `scp.bin`. It says little about how the ARM Boot0 acquired `spl_libdram/libdram`. Radxa also recorded the switch to prebuilt Allwinner Boot0 in its [2018.07-3 changelog](https://github.com/radxa-pkg/u-boot-aw2501/blob/8c9fcff14d8014a01e3973f50e016ee4ff5cbbae/debian/changelog#L122-L128).
 
-所以在这条构建路径上，如果给 `boot0_main.c` 加一条打印，重新打包时这句打印并不会自动进到 SD Boot0 里。如果改的是 `sys_config.fex` 中某组参数，打包工具确实能接触到它。至于启动时最后会不会用这一组，还要往下看。
+On this build path a new print in `boot0_main.c` will never reach the SD image just by repackaging it. Changes to a group in `sys_config.fex` do reach the packaging tool. Whether that group wins at boot is a separate question.
 
-还有一份很直观的旁证。对 [R6 的 CLI 和 KDE 发行镜像](https://github.com/radxa-build/radxa-a733/releases/tag/rsdk-r6)，在 `0x20000` 处按 `eGON.BT0` 头给出的长度各取出 245760 字节。两个启动块相同。与普通 SD 模板比较，只有头部 399 个字节不同，后面执行初始化的代码相同。仅比较整个文件的哈希，会因为头部已经写进板级参数而得出“文件不同”，却看不出具体改了什么。到 R9，启动块和里面的 DDR 实现都换了，版本差异在[电源篇](09-power.md#evidence)另有对照。
+There is a useful independent check. In both [R6 CLI and KDE disk images](https://github.com/radxa-build/radxa-a733/releases/tag/rsdk-r6), the `eGON.BT0` header at `0x20000` gives a length of 245760 bytes. The two extracted blocks match each other. Against the standard SD template only 399 bytes in the header differ. The initialization code agrees. Whole-file hashes would flag the patched header and obscure that distinction. R9 changed the boot block and DDR implementation, as the [power comparison](09-power.md#evidence) shows.
 
-## nboot 源码能解释启动的哪一段？
+## Which part of startup can nboot source explain?
 
-芯片刚开始执行 Boot0 时，外部 DRAM 还不能作为普通内存使用。Boot0 先在片内完成板级初始化，再把一块已经准备好的参数区交给初始化函数。下面保留了 [boot0_main.c](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L48-L113) 里和 DRAM 有关的调用顺序，省去了按键、串口和调试分支。
+External DRAM is still unavailable for normal use when Boot0 starts. Boot0 initializes the board using on-chip resources, then hands over a prepared buffer. This C outline preserves the order of the DDR-related calls in [boot0_main.c](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L48-L113), omitting key input, UART and debug branches.
 
 ```c
 if (sunxi_board_init())
@@ -67,24 +69,24 @@ mmu_enable(dram_size);
 malloc_init(CONFIG_HEAP_BASE, CONFIG_HEAP_SIZE);
 if (sunxi_board_late_init() || load_package())
     goto _BOOT_ERROR;
-/* 接下来才从固件包取出 U-Boot 等镜像 */
+/* Only now can the loader extract U-Boot and the other images. */
 ```
 
-这里有两个容易忽略的细节。第一，`init_DRAM` 拿到的是内存指针，进入它时已经选好了参数。第二，返回值以 MiB 为单位。即使头部写了指定容量，也要先通过返回值非零的判断。一个固定返回 0 的实现走不到加载 U-Boot 那一步。
+Two details matter. By the time `init_DRAM` receives a pointer the parameters have already been selected. The return value is a capacity in MiB. Even if the header specifies a capacity, the return value must pass the nonzero check first. A function that always returns zero can never reach the U-Boot loader.
 
-## 为什么公开目录里的同名函数对不上？
+## Why does the public function with the same name look so different?
 
-这里得分开看预处理和链接。预处理器决定保留哪一句调用，链接器再去找这一句调用的函数体。A733 的 [common.mk](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/board/a733/common.mk#L44) 设置了 `CFG_FPGA_PLATFORM=y`，[sun60iw2p1.h](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/configs/sun60iw2p1.h#L11) 还直接定义了 `FPGA_PLATFORM`。两处都要看。源码树里没留下生成后的配置文件，只能说明看不到上一次配置的产物，不能据此断定厂商没有配置过。
+The preprocessor chooses a call. The linker finds its implementation. The A733 [common.mk](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/board/a733/common.mk#L44) sets `CFG_FPGA_PLATFORM=y`, and [sun60iw2p1.h](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/configs/sun60iw2p1.h#L11) defines `FPGA_PLATFORM` directly. Both matter. The lack of generated configuration files in the source tree tells us only that the previous build products are absent. It says little about what Allwinner configured internally.
 
-[dram_v1.h](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/arch/dram_v1.h#L67) 只给出了 `init_DRAM` 的声明。MMC 目标选入哪个对象，要看 [nboot/Makefile](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/Makefile#L61-L68) 的这一行。
+[dram_v1.h](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/arch/dram_v1.h#L67) only declares `init_DRAM`. The MMC target selects its board object with this line from [nboot/Makefile](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/Makefile#L61-L68).
 
 ```makefile
 A-LIBS-$(CFG_SUNXI_SDMMC) := $(TOPDIR)/board/$(CP_BOARD)/lib$(PLATFORM)_sdcard.a
 ```
 
-把板名和平台名代进去，就是 [board/a733/libsun60iw2p1_sdcard.a](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/board/a733/libsun60iw2p1_sdcard.a)。它虽然后缀是 `.a`，文件头显示的却是一个 ARM 可重定位 ELF。用 `readelf -Ws` 可以直接看它导出的符号。[符号记录](../analysis/bsp_boot0/entry_evidence.txt)里有两个名字都像入口的函数，`sunxi_fpga_dram_init` 占 24 字节，`init_DRAM` 占 18 字节。
+Substitution gives [board/a733/libsun60iw2p1_sdcard.a](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/board/a733/libsun60iw2p1_sdcard.a). Despite its `.a` suffix the file header identifies a relocatable ARM ELF, and `readelf -Ws` exposes its symbols directly. The [symbol dump](../analysis/bsp_boot0/entry_evidence.txt) shows two plausible entries, a 24-byte `sunxi_fpga_dram_init` and an 18-byte `init_DRAM`.
 
-此前用同一份 `boot0_main.c` 做过两次临时编译和链接。保留公开配置时，`main` 调用 `sunxi_fpga_dram_init`。同时取消两个 FPGA 定义后，调用确实换成了 `init_DRAM`。这一步证明宏起效了。接下来把第二次链接出来的函数完整展开，才能看到另一个问题。下列地址只属于那次临时链接。
+Two temporary builds used the same `boot0_main.c`. With the public configuration, `main` calls `sunxi_fpga_dram_init`. Removing both FPGA definitions switches the call to `init_DRAM`. The preprocessor change worked. Now look at the complete callee in that second link. The addresses below belong only to that build.
 
 ```asm
 00045fb4 <init_DRAM>:
@@ -97,7 +99,7 @@ A-LIBS-$(CFG_SUNXI_SDMMC) := $(TOPDIR)/board/$(CP_BOARD)/lib$(PLATFORM)_sdcard.a
 45fc4: pop   {r3, pc}
 ```
 
-这两条 `movs r0, #0` 很容易读混。第一条在调用前，把 0 放到第一个实参的位置，所以是 `chan_init(0)`。第二条已经在 `chan_init` 返回之后了，接下来直接出栈返回。因此无论子函数刚才给了什么结果，这里都会向调用者返回 0。
+It is easy to conflate the two `movs r0, #0` instructions. The first supplies argument zero to `chan_init(0)`. The second executes after `chan_init` returns and immediately before the function exits. Whatever the helper returned, its caller will see zero.
 
 ```c
 int init_DRAM(int type, void *buf)
@@ -108,59 +110,59 @@ int init_DRAM(int type, void *buf)
 }
 ```
 
-所以它并非完全没有操作硬件。真正的问题是，即使前面两步都走完，`main` 仍然会打印 `init dram fail`，进入 `_BOOT_ERROR`。前面提到的头部容量覆盖根本没有机会执行。改 FEX 里的容量或频率同样改变不了最后那条清零指令。
+The function does touch hardware. Even if both calls complete, `main` prints `init dram fail` and jumps to `_BOOT_ERROR`. The header's size override never runs. Changing the FEX capacity or frequency cannot change that final instruction.
 
-### 会不会只是少链接了一份库？
+### Could the link simply be missing a library?
 
-同一套源码里有一个很好的对照物。[A527 的 MMC 板级库](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/board/a527/libsun55iw3p1_sdcard.a)和[它自己的独立 libdram](https://gitlab.com/tina5.0_aiot/lichee/dramlib/-/blob/35e84c835b26f8d933e50299869657365e996363/sun55iw3p1/spl_libdram/libdram)中，`init_DRAM` 都有 340 字节。更有说服力的是，两边 22 处重定位的位置、类型和引用目标都一样，去掉这些位置后余下字节也相同。实际临时链接的 `main` 就跳进了这 340 字节的实现。板级对象里已经带着 DDR 代码，链接命令自然可以不再单列一个 `libdram`。
+The same source release offers a comparison. Both the [A527 MMC board object](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/board/a527/libsun55iw3p1_sdcard.a) and [its standalone libdram](https://gitlab.com/tina5.0_aiot/lichee/dramlib/-/blob/35e84c835b26f8d933e50299869657365e996363/sun55iw3p1/spl_libdram/libdram) contain a 340-byte `init_DRAM`. All 22 relocations match in position, type and target. The remaining bytes also match, and `main` in a temporary link actually calls that implementation. A board object can already contain DDR code, leaving no need for a separate `libdram` on the link line.
 
-A733 的情况不同。公开的 SD、NAND、FES、SBOOT 板级对象里看到的都是上述 18 字节入口，[独立的 V0.601](https://gitlab.com/tina5.0_aiot/lichee/dramlib/-/blob/35e84c835b26f8d933e50299869657365e996363/sun60iw2p1/spl_libdram/libdram) 入口却有 308 字节。此前把两者直接放到同一次临时链接里，首先报的是 `init_DRAM` 和 `mctl_sys_init` 重复定义。只在实验副本上把两个板级符号改成弱定义，再由独立库接管，才看到了后面的三个缺口。
+The public A733 SD, NAND, FES and SBOOT board objects all contain the short 18-byte entry. [Standalone V0.601](https://gitlab.com/tina5.0_aiot/lichee/dramlib/-/blob/35e84c835b26f8d933e50299869657365e996363/sun60iw2p1/spl_libdram/libdram) has a 308-byte entry. Linking them together first produced duplicate definitions of `init_DRAM` and `mctl_sys_init`. Making just those two board symbols weak in an experimental copy let the standalone object take precedence and exposed three more problems.
 
-| 临时链接暴露的问题 | 回到成品 Boot0 可以看到什么 |
+| Temporary link result | What the finished Boot0 shows |
 | --- | --- |
-| 缺少 `set_ddr_voltage_ext` | 普通 SD 中 `dram_vol_set` 的 11 处静态调用都指向 `0x165dc`。在 PRO3 的一次 LPDDR5 启动中只走其中三处 |
-| 缺少 `sunxi_smc_en_with_glitch_workaround` | `mctl_sys_init + 0x5a` 调到 `0x1fa8`。这份镜像在该地址只有 `bx lr`，直接返回。接口名称本身不能说明它做了哪些操作 |
-| `boot0 image has exceeded its limit` | [公开配置](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/board/a733/common.mk#L9-L10)从 `0x44000` 开始，给了 `0x10000` 字节。[链接脚本](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/arch/arm/cpu/armv7/boot0.lds#L35)检查的上限是 `0x54000`，实验 map 中含 BSS 的 `_end` 已到 `0x7d28c` |
+| Unresolved `set_ddr_voltage_ext` | All 11 static calls from `dram_vol_set` target `0x165dc` in the SD image. One PRO3 LPDDR5 boot takes just three of them. |
+| Unresolved `sunxi_smc_en_with_glitch_workaround` | `mctl_sys_init + 0x5a` calls `0x1fa8`. Here the entire implementation is `bx lr`, an immediate return. The name alone overstates what happens in this image. |
+| `boot0 image has exceeded its limit` | The [public configuration](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/board/a733/common.mk#L9-L10) allocates `0x10000` bytes at `0x44000`. The [linker script](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/arch/arm/cpu/armv7/boot0.lds#L35) checks the `0x54000` limit. Including BSS, the experimental map placed `_end` at `0x7d28c`. |
 
-最后一行说明当前链接布局放不下这种组合。64 KiB 是这份构建配置的限制，不能用来推断 A733 物理 SRAM 的总量。反过来，成品里有完整代码，也不等于公开目录已经提供了当时生成成品用的全部构建条件。
+That combination exceeds the configured layout. The 64 KiB limit applies to this build. It tells us nothing about total physical SRAM on the A733. Likewise, finding complete code in a finished image cannot establish that the public tree contains everything used to produce it.
 
-## 参数指针最终指向哪一组？
+## Which group does the parameter pointer actually reference?
 
-[Boot0 头](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/private_boot0.h#L46)有一组基础参数和 15 组扩展参数，每组 32 个字。另有一块 2048 字节的 [Bootparam](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/boot_param.h#L28-L44)，里面的 `ddr_info` 占 512 字节。[boot0_head.c](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_head.c#L56-L90) 把基础区置零并写入 `DRAM.ext` 标记。这里定义的是打包前的初始布局，运行时怎么选组在这个文件里看不到。公开板级库的弱实现也只返回基础表地址。以下选组、校验和复制行为来自[普通 SD 模板](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/bin/boot0_sdcard_sun60iw2p1.bin)的指令和[选组回放](../analysis/bsp_boot0/parameter_source.csv)。
+The [Boot0 header](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/private_boot0.h#L46) holds one base group and 15 extended groups of 32 words each. A separate 2048-byte [Bootparam](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/boot_param.h#L28-L44) reserves 512 bytes for `ddr_info`. [boot0_head.c](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_head.c#L56-L90) initializes the base area to zero and supplies the `DRAM.ext` marker. This describes the layout before packaging. The weak public getter simply returns the base address. The selection, validation and copy operations below come from the [standard SD template](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/bin/boot0_sdcard_sun60iw2p1.bin) and a [selection replay](../analysis/bsp_boot0/parameter_source.csv).
 
-先把几个数组分清楚。根据 [private_boot0.h](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/private_boot0.h#L46-L92)、[spare_head.h](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/spare_head.h#L141-L155) 和 [boot_param.h](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/boot_param.h#L28-L44)，在对应配置下用 `offsetof`、`sizeof` 核对布局，可以算出下面几个位置。
+First separate the arrays. Checking `offsetof` and `sizeof` under the relevant configuration in [private_boot0.h](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/private_boot0.h#L46-L92), [spare_head.h](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/spare_head.h#L141-L155) and [boot_param.h](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/include/boot_param.h#L28-L44) gives these offsets.
 
-| 以哪里为起点 | 里面的内容 | 相对位置 |
+| Base | Contents | Offset |
 | --- | --- | --- |
-| `BT0_head` | 默认的 32 个参数，后续可能被选中组替换 | `+0x38` |
-| `BT0_head` | 扩展头版本、`DRAM.ext` 标记、模式、ADC 通道、GPIO 配置 | `+0x340、+0x348、+0x350、+0x351、+0x354` |
-| `BT0_head` | 扩展参数数组，第 1 组位于数组下标 0 | `+0x374`，以后每组间隔 `0x80` |
-| `Bootparam` | 独立的 DDR 参数区，开头同样是 32 个基本参数 | `+0x400`，整个 DDR 区占 `0x200` |
+| `BT0_head` | Default 32 words, which a selected group can replace | `+0x38` |
+| `BT0_head` | Extended header version, `DRAM.ext` marker, mode, ADC channel and GPIO configuration | `+0x340`, `+0x348`, `+0x350`, `+0x351`, `+0x354` |
+| `BT0_head` | Extended array, with group 1 at index 0 | `+0x374`, stride `0x80` |
+| `Bootparam` | Separate DDR area beginning with the same 32 basic words | `+0x400`, length `0x200` |
 
-扩展头里还有一处条件编译。`CFG_DRAM_SELECT_VERSION_2_0` 成立时，声明的是 `dram_para[32][32]`。这里核对的 A733 配置使用另一支 `dram_para[15][32]`，再加上前面的基础组一共 16 组。这解释了为什么看某些 FEX 注释会以为有 33 组，按当前模板去读却对不上。
+The extended header has its own conditional definition. `CFG_DRAM_SELECT_VERSION_2_0` selects `dram_para[32][32]`. This A733 configuration takes the other branch, `dram_para[15][32]`. With the base group that gives 16 groups. This explains why references to 33 groups in some FEX comments do not fit the template.
 
-### 第一次选择发生在什么地方？
+### Where does the first selection happen?
 
-[A7A 的选组配置](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7a/sys_config.fex#L100-L115)指定 `select_mode=3`、`gpadc_channel=1`，并列出了 PH16 和 PH17。这里还没开始和 DDR 通信。板上识别电阻的分压先提供一个装料线索，Boot0 据此找到一套起始配置。此处的 608 mV 是 ADC 的输入，跟颗粒 VDDQ 的工作电压无关。
+The [A7A selection settings](https://github.com/radxa/allwinner-device/blob/6d911d1582dcccdb5a4c38be8d3c1ee851019795/configs/cubie_a7a/sys_config.fex#L100-L115) specify `select_mode=3`, `gpadc_channel=1`, PH16 and PH17. Boot0 has yet to talk to DRAM. A resistor divider gives it a clue about the fitted part. The 608 mV used below is an ADC input, separate from the DRAM VDDQ supply.
 
-公开的 `boot0_main.c` 在这个位置只写了一句 `sunxi_board_init()`。实际模板在 `0x17058` 跳到 `0x1fac`，里面的 `0x2008` 再跳到 `0x42e8`。模式 3 分支先把 ADC 输入与相邻两个参考值的中点比较，得到一个档号。随后查找有效 GPIO 配置，找到第一项就转去读取电平。最后那条 `adds.w r4, r7, r4, lsl #3` 把 GPIO 电平左移三位后加到 ADC 档号上。
+The public `boot0_main.c` just calls `sunxi_board_init()`. In the template, `0x17058` branches to `0x1fac`, where `0x2008` calls `0x42e8`. Mode 3 compares the ADC reading with midpoints between adjacent reference levels to find a bin. It then looks for the first valid GPIO and reads its level. Finally `adds.w r4, r7, r4, lsl #3` adds that level shifted left by three to the ADC bin.
 
-FEX 注释中提到两个 IO，头文件却写一个 IO 加 GPADC。到底听哪一个？我们把 ADC 固定为 608，只改变两个模拟引脚。这四行直接来自[选参实验](../analysis/bsp_boot0/parameter_source.csv#L2-L5)。
+A FEX comment mentions two I/Os. The header says one I/O plus GPADC. Which applies? The [selection experiment](../analysis/bsp_boot0/parameter_source.csv#L2-L5) fixes the ADC at 608 mV while varying the two simulated pins.
 
-| PH16 | PH17 | 头部最后选中的组 | 空缓存时收到的参数 |
+| PH16 | PH17 | Group selected in header | Parameters with an empty cache |
 | ---: | ---: | ---: | --- |
-| 0 | 0 | 2 | 1800 MHz，类型 9 |
-| 0 | 1 | 2 | 1800 MHz，类型 9 |
-| 1 | 0 | 10 | 1800 MHz，类型 8 |
-| 1 | 1 | 10 | 1800 MHz，类型 8 |
+| 0 | 0 | 2 | 1800 MHz, type 9 |
+| 0 | 1 | 2 | 1800 MHz, type 9 |
+| 1 | 0 | 10 | 1800 MHz, type 8 |
+| 1 | 1 | 10 | 1800 MHz, type 8 |
 
-保持 PH16 不变，翻转 PH17 没有影响。保持 ADC 不变，翻转 PH16，组号恰好相差 8。结合指令就能解释，这份模板在当前 GPIO 列表里找到了有效的 PH16，已经无须继续取 PH17。这里的结论限于这条模式 3 路径，并不能推断所有版本都忽略第二个 GPIO。
+Toggling PH17 alone has no effect. Toggling PH16 shifts the group by exactly eight. The mode 3 loop found PH16 first and had no reason to read PH17. This conclusion applies to this GPIO list and this implementation.
 
-再对照 [A7A V1.10 原理图第 6 页](https://dl.radxa.com/cubie/a7a/docs/hw/radxa_cubie_a7a_v1.10_schematic.pdf#page=6)和 FEX 注释，PH16 为低时，163、382、608、811 mV 对应第 0、1、2、3 组，分别为 CXMT 的 4、6、8、12 GB 配置。1800 mV 对应第 7 组。PH16 为高且分压为 608 mV 时则选到了为 A7Z 准备的第 10 组。因此同一份表中出现另一套协议参数，和 A7A 本身使用 LPDDR5 并不矛盾。
+Compare [page 6 of the A7A v1.10 schematic](https://dl.radxa.com/cubie/a7a/docs/hw/radxa_cubie_a7a_v1.10_schematic.pdf#page=6) with the FEX comments. With PH16 low, 163, 382, 608 and 811 mV map to groups 0, 1, 2 and 3 for the CXMT 4, 6, 8 and 12 GB configurations. 1800 mV maps to group 7. With PH16 high, 608 mV selects group 10, intended for the A7Z. A shared file can therefore carry settings for another protocol while the A7A itself uses LPDDR5.
 
-### 已经选好第 2 组，为什么进库的却能是第 1 组？
+### How can Boot0 select group 2 but give the library group 1?
 
-到这一步，代码只做完了第一次选择。以第 2 组为例，它在 `BT0_head + 0x374 + (2 - 1) × 0x80`，也就是 `+0x3f4`。程序把这里的 128 字节复制到 `BT0_head + 0x38`。如果只是在板级初始化返回时检查这个位置，看到第 2 组完全正确。接下来 `0x170ba` 处的调用加载独立 Bootparam，`0x170be` 处的调用取出最终指针。简化后相当于
+So far Boot0 has only made its first choice. Group 2 is at `BT0_head + 0x374 + (2 - 1) × 0x80`, or `+0x3f4`. Boot0 copies its 128 bytes to `BT0_head + 0x38`. Inspect that location on return from board initialization and you really will see group 2. The call at `0x170ba` then loads a separate Bootparam. The one at `0x170be` gets the final pointer. In simplified C the sequence looks like this.
 
 ```c
 unsigned group = adc_bin(adc) + 8 * first_valid_gpio_level();
@@ -174,9 +176,9 @@ if (!load_and_validate_bootparam(&bp)) {
 unsigned mib = init_DRAM(0, bp.ddr_info);
 ```
 
-这里容易混淆两个基址。此镜像的头部基础表位于 `0x47000 + 0x38 = 0x47038`，独立参数块里的 DDR 区则位于 `0x82ca8 + 0x400 = 0x830a8`。传给 `init_DRAM` 的是后一个地址。两次启动即便指针一样，里面的数据也可以来自不同的组。
+The header's base table is at `0x47000 + 0x38 = 0x47038`. The DDR area in the separate parameter block is at `0x82ca8 + 0x400 = 0x830a8`. The latter pointer goes to `init_DRAM`. Two starts can supply the same pointer with contents from different groups.
 
-再展开 `0x2ab4`。它先取得存储布局给出的基准扇区，减去 8，连续读取四个 512 字节块。校验时先看 `bootpara` 标记，接着把 Bootparam 中的 `boot0_checksum` 与当前 Boot0 头中 `+0x0c` 的校验值比较，再检查整块参数的校验和，最后核对四个芯片标识字。下面用结构化的名字还原其中一部分，省略存储初始化和打印。
+At `0x2ab4` the code subtracts eight from the storage layout's reference sector and reads four consecutive 512-byte sectors. It checks the `bootpara` magic, compares `boot0_checksum` with the value at `+0x0c` in the current Boot0 header, verifies the entire block checksum and compares four chip ID words. This reconstruction omits storage setup and logging.
 
 ```c
 for (unsigned i = 0; i < 4; ++i)
@@ -197,19 +199,19 @@ if (!valid) {
 }
 ```
 
-注意 `if` 后面没有一个“校验通过也复制当前组选项”的分支。选择第 2 组的代码只影响了 Boot0 头，`init_DRAM` 最后取的却是另一块内存。这就是为什么只看串口的 `select dram para2` 仍然不能确定输入。
+There is no corresponding copy of the selected group when validation succeeds. Group 2 replaced the header table, but `init_DRAM` reads a different buffer. A serial log saying `select dram para2` alone cannot identify the final input.
 
-[后四组对照](../analysis/bsp_boot0/parameter_source.csv#L7-L10)刻意让两份数据不同。ADC 和 GPIO 始终选第 2 组，存储区事先放入第 1 组。校验通过时，`0x47038` 里仍是第 2 组，`0x830a8` 却是第 1 组，进入库的时钟也从 1800 变成了 2400。只改 Boot0 校验标识、只改芯片标识、只破坏参数块校验和，三次都退回了第 2 组。这样可以区分“重新选了一次组”和“最后采用了另一份已存参数”。
+The [last four cases](../analysis/bsp_boot0/parameter_source.csv#L7-L10) deliberately disagree. The ADC and GPIO always pick group 2 while the simulated storage holds group 1. On a valid load `0x47038` still contains group 2, yet `0x830a8` contains group 1. The clock entering the library changes from 1800 to 2400. Changing only the Boot0 checksum identifier, only the chip ID or only the block checksum makes all three runs fall back to group 2.
 
-这也给“明明改了 FEX，板子是不是还在用上一次的值”加了一个很重要的前提。实验里故意让旧组数据带着能通过当前校验的标识。真正重新打包后，如果 Boot0 头的校验值已经改变，原来存下的 `boot0_checksum` 就会对不上，旧块会被拒绝。只有在标识和整块校验都通过的情况下，才可能出现上面那种覆盖。因此不能单凭卡上留有旧数据就断定它一定优先生效。
+There is an important qualification if you have just edited a FEX. The experiment deliberately gave the older group identifiers that pass the current checks. If repackaging changes the Boot0 header checksum, the old `boot0_checksum` fails and Boot0 rejects the saved block. Old data on the card can take precedence only when the identifiers and integrity checks still agree.
 
-这个实验由 [verify_bsp.py](../analysis/bsp_boot0/verify_bsp.py#L156-L245) 提供 ADC、GPIO、扇区数据和芯片标识，再从镜像里分别执行 `0x42e8`、`0x2ab4`、`0x2aa8`。组号和是否回退由 ARM 指令算出。这里为了分离出选组行为，实验给了模拟基准扇区。实际 A7A 的默认扇区起点在[两次启动实验](07-training.md#reuse)里另行验证。
+[verify_bsp.py](../analysis/bsp_boot0/verify_bsp.py#L156-L245) supplies ADC, GPIO, sector data and chip ID, then executes the image routines at `0x42e8`, `0x2ab4` and `0x2aa8`. The ARM instructions decide the group and fallback. This test uses a synthetic reference sector to isolate selection. The [two-boot experiment](07-training.md#reuse) separately verifies the default A7A sector numbers.
 
-顺带一提，公开板级库中确实有带名字的 `sunxi_dram_handle`，也能看到它处理 `DRAM.ext` 和复制 128 字节。但该对象中的 `sunxi_board_init` 没调用它，前面的两次临时链接也都没保留它。`sunxi_bootparam_load` 是直接返回 0 的弱实现，`sunxi_bootparam_get_dram_buf` 的弱实现返回 `BT0_head + 0x38`。如果照着这个弱实现理解预编译固件，就会把上面整个缓存分支漏掉。
+The public board object does contain a named `sunxi_dram_handle` that handles `DRAM.ext` and copies 128 bytes. Its `sunxi_board_init` never calls it and neither temporary link retained it. The weak `sunxi_bootparam_load` simply returns zero and the weak `sunxi_bootparam_get_dram_buf` returns `BT0_head + 0x38`. Relying on those weak implementations would hide the entire cache path in the prebuilt image.
 
-## 最后怎样确认执行的是那句 init_DRAM(0, buf)？
+## Proving that the call really is init_DRAM(0, buf)
 
-从[普通 SD 调用现场](../analysis/bsp_boot0/entry_evidence.txt#L16-L26)连续看七条指令，正好能把前面的几个问题接到一起。
+Seven consecutive instructions at the [standard SD call site](../analysis/bsp_boot0/entry_evidence.txt#L16-L26) bring the pieces together.
 
 ```asm
 170ba: bl    0x2ab4
@@ -221,17 +223,17 @@ if (!valid) {
 170cc: cbnz  r0, 0x170d2
 ```
 
-最后在文件偏移 `0x170c2`，返回的指针被放进 `r1`，`r0` 清零，`0x170c6` 的 `bl` 跳到 `0x2bdc`。这个目的地址与 [V0.601 的 308 字节入口](../analysis/aw601_match.csv)唯一匹配。到这里，源码里的 `init_DRAM(0, buf)` 就和预编译固件里的实际调用接上了。
+At file offset `0x170c2` the returned pointer moves into `r1`. The next instruction clears `r0` and `bl` at `0x170c6` targets `0x2bdc`. That destination uniquely matches the [308-byte V0.601 entry](../analysis/aw601_match.csv). We can now tie the source call `init_DRAM(0, buf)` to the actual code in the packaged image.
 
-还可以把这条调用放回完整的 SD 镜像里看。假如打开的是上面提到的 R6 解压镜像，前面还隔着 `0x20000` 字节。假如用调试器观察，Boot0 已经加载到 `0x47000`。同一处调用和同一处入口就会各有三个数字。
+In the full R6 disk image the boot block has a `0x20000` prefix. In a debugger Boot0 has already loaded at `0x47000`. The same instructions therefore have three useful coordinates.
 
-| 看哪一处 | Boot0 文件内 | R6 整盘镜像内 | 加载后实际指令地址 |
+| Location | Boot0 file | R6 disk image | Loaded instruction address |
 | --- | --- | --- | --- |
-| `bl init_DRAM` 这条调用 | `0x170c6` | `0x370c6` | `0x5e0c6` |
-| `init_DRAM` 的第一条指令 | `0x2bdc` | `0x22bdc` | `0x49bdc` |
+| `bl init_DRAM` | `0x170c6` | `0x370c6` | `0x5e0c6` |
+| First instruction of `init_DRAM` | `0x2bdc` | `0x22bdc` | `0x49bdc` |
 
-在调用处看 `r1` 可以知道本次真正使用哪块内存，在返回后的 `0x170ca` 看 `r0` 才能知道库给了多少 MiB。`mov r5, r0` 先把容量留住，`cbnz` 检查的还是原来的值。这两个观察点之间，[下一篇](03-init.md)的整个控制器配置、训练、容量计算和读写自检都已经发生了。
+Inspect `r1` at the call to find the buffer in use. On return at `0x170ca`, `r0` holds the size in MiB. `mov r5, r0` saves it and `cbnz` tests the original value. Between those two observations the entire [controller setup, training, size calculation and memory check](03-init.md) has run.
 
-再往后看，[update_uboot_info](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L148-L169) 会把容量和前 32 个字复制到 U-Boot 头中，启用 Bootparam 支持时还会传递完整块。公开源码的失败路径则在 [`_BOOT_ERROR`](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L140-L147) 清理环境并跳转到 FEL。到这里就能理解 Boot0 为什么在这么早的阶段关心返回容量，后面的地址空间、固件包加载和向 U-Boot 交付内存信息都依赖这一步成功。
+Later, [update_uboot_info](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L148-L169) supplies the size and first 32 words to the U-Boot header. With Bootparam support it also hands over the full block. On failure the public [`_BOOT_ERROR` path](https://gitlab.com/tina5.0_aiot/lichee/brandy-2.0/spl-pub/-/blob/8f30b7df85315222dd28b6e2ff4dbfa6d7dbabe8/nboot/main/boot0_main.c#L140-L147) cleans up and jumps to FEL. The address space for the loader, loading the package and handing memory information to U-Boot all depend on this early check.
 
-[怎样在裸镜像中找到这个函数](01-context.md) · [进入 init_DRAM](03-init.md) · [目录](README.md)
+[Matching the function in the raw image](01-context.md) · [Inside init_DRAM](03-init.md) · [Contents](README.md)

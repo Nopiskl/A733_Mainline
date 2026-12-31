@@ -1,4 +1,17 @@
-# 旧版专题与实验记录
+# Earlier studies and experiments
+
+[Current English chapters](../README.md) · [中文正文](../zh-CN/README.md)
+
+## English
+
+- [A733 DDR test record](en/experiment-template.md)
+- [A733 LPDDR5 training messages and cached results](en/pmu-and-bootparam.md)
+- [A733 LPDDR5 power, configuration and PHY training](en/power-and-training.md)
+- [Rayson RS1G32LO5D2FDB-31BT on A733](en/rayson.md)
+- [A733 DDR engineering guide](en/README.md)
+- [Reproducing the A733 DDR evidence](en/replay.md)
+
+## 中文归档
 
 - [04 A733 V0.601 的 32 词输入表](04-fex.md)
 - [05 MR、TPR 的含义与验证依据](05-mr-tpr.md)
@@ -11,10 +24,4 @@
 - [12 换颗粒、改参数与训练的讨论问答](12-discussion.md)
 - [13 社区 PMU 能完整接替全志 V0.601 的 LPDDR5 训练固件吗？](13-pmu-compat.md)
 - [14 A733 训练结果如何经 BSP U-Boot 写回，再交给下次启动的 libdram？](14-bootparam.md)
-- [A733 DDR test record](en/experiment-template.md)
-- [A733 LPDDR5 training messages and cached results](en/pmu-and-bootparam.md)
-- [A733 LPDDR5 power, configuration and PHY training](en/power-and-training.md)
-- [Rayson RS1G32LO5D2FDB-31BT on A733](en/rayson.md)
-- [A733 DDR engineering guide](en/README.md)
-- [Reproducing the A733 DDR evidence](en/replay.md)
 - [A733 DRAM 实验记录模板](experiment-template.md)

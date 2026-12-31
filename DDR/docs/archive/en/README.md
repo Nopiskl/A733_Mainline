@@ -1,6 +1,6 @@
 # A733 DDR engineering guide
 
-[DDR home](../../../README.md) · [中文详细章节](../../README.md) · [Rayson parameters](rayson.md) · [Reproduction](replay.md) · [References](../../../references/README.md)
+[DDR home](../../../README.md) · [Current chapters](../../README.md) · [中文详细章节](../../zh-CN/README.md) · [Rayson parameters](rayson.md) · [Reproduction](replay.md) · [References](../../../references/README.md)
 
 Start with the image that actually boots and the 32 words present when it calls `init_DRAM`. Two boards using the same SoC and FEX can see different inputs because of packaging, board selection or cached training data. The analysis below concerns the **ordinary AW2501 Boot0 templates and V0.601**. For a separate comparison with the `_lpddr5` SD template, R6 and R9, see [power and training](power-and-training.md). That chapter also covers the [32 input roles](power-and-training.md#inputs), [community PMU](power-and-training.md#community) and [new replay checks](replay.md#training).
 
